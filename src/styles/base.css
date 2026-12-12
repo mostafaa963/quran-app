@@ -1241,9 +1241,34 @@ a {
 /* ---------- swipe: the page follows the finger ---------- */
 
 .page {
+  position: relative;
   touch-action: pan-y;
+  transition: transform 240ms cubic-bezier(.22,.61,.36,1), opacity 240ms linear;
+}
+
+.page--drag {
   will-change: transform;
-  transition: transform 220ms var(--ease), opacity 220ms var(--ease);
+}
+
+@keyframes page-in {
+  from {
+    transform: translateX(-16px);
+    opacity: 0.55;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+.page--enter {
+  animation: page-in 220ms cubic-bezier(.22,.61,.36,1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page--enter {
+    animation: none;
+  }
 }
 
 .page--drag {
@@ -1971,12 +1996,28 @@ html.is-reading body {
 }
 
 .rtext {
+  position: relative;
   flex: 1;
   min-height: 0;
   overflow-y: auto;
   overflow-x: hidden;
   padding: 4px 12px;
   --fit: 22;
+}
+
+/* the page being turned to waits off to the side, measured before it is seen */
+.rtext__layer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  padding: 4px 12px;
+  will-change: transform;
+  pointer-events: none;
+}
+
+.rtext__layer .page {
+  max-width: 760px;
+  margin: 0 auto;
 }
 
 .reading .strip {
@@ -2023,6 +2064,58 @@ html.is-reading body {
 
 .rsheet__close:hover {
   background: var(--surface-2);
+}
+
+/* the surah band: a printed cartouche, in our own beige and gold */
+.surah-band {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 2px 0 10px;
+  padding: 6px 12px;
+  border: 1px solid rgba(109, 79, 24, 0.26);
+  border-radius: 4px;
+  background: linear-gradient(180deg, rgba(109, 79, 24, 0.07), rgba(109, 79, 24, 0.02));
+  box-shadow: inset 0 0 0 2px var(--page), inset 0 0 0 3px rgba(109, 79, 24, 0.14);
+  color: var(--muted);
+  font-size: 10.5px;
+  line-height: 1.6;
+}
+
+.surah-band__name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 600;
+  color: #6d4f18;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+
+.surah-band__mark {
+  font-size: 7px;
+  color: rgba(109, 79, 24, 0.55);
+}
+
+.surah-band__side {
+  flex: none;
+  white-space: nowrap;
+}
+
+.surah-band__side--count {
+  text-align: left;
+}
+
+[data-design='1'] .reading .page__head {
+  padding-bottom: 12px;
 }
 
 .rnote {

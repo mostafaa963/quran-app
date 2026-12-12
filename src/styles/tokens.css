@@ -1,7 +1,7 @@
 /* Shared scale. Each direction sets its own palette and posture on top. */
 :root {
   --font-ui: 'IBM Plex Sans Arabic', system-ui, -apple-system, 'Segoe UI', Tahoma, sans-serif;
-  --font-quran: 'Amiri Quran', 'Traditional Arabic', 'Noto Naskh Arabic', serif;
+  --font-quran: 'KFGQPC Hafs V3', 'Amiri Quran', 'Traditional Arabic', serif;
   --font-naskh: 'Noto Naskh Arabic', 'Amiri Quran', serif;
   --font-display: 'Noto Kufi Arabic', 'IBM Plex Sans Arabic', sans-serif;
 

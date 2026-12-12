@@ -1,3 +1,14 @@
+/* KFGQPC Hafs, published by the King Fahd Glorious Quran Printing Complex.
+   The file is shipped unmodified, as published; its licence is in
+   public/fonts/KFGQPC-HAFS-EULA.txt (free to use, copy and distribute, no modification). */
+@font-face {
+  font-family: 'KFGQPC Hafs V3';
+  font-style: normal;
+  font-weight: 400;
+  font-display: block;
+  src: url('../assets/fonts/kfgqpc-hafs-v3.ttf') format('truetype');
+}
+
 /* Vendored from Google Fonts so the page keeps its type with no network. */
 @font-face {
   font-family: 'Amiri Quran';

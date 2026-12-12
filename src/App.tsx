@@ -24,6 +24,14 @@ import { arabicNumber } from './lib/timings';
 import type { SurahEntry } from './data/types';
 import { useReader } from './state/useReader';
 
+type Turn = {
+  dir: 1 | -1;
+  target: number;
+  view: PageView | null;
+  offset: number;
+  phase: 'follow' | 'settle' | 'back';
+};
+
 const DESIGN = resolveDesign();
 const PAGE_KEY = 'quran.page';
 const TAJWEED_KEY = 'quran.tajweed';
@@ -119,7 +127,13 @@ export default function App() {
   const surahList = useSurahList();
   const ayahRef = useRef<number>(0);
   const dragRef = useRef<{ x: number; y: number; dx: number; active: boolean } | null>(null);
-  const [drag, setDrag] = useState<{ dx: number; leaving: number | null }>({ dx: 0, leaving: null });
+  const viewCache = useRef(new Map<number, PageView>());
+  const fitCache = useRef(new Map<string, number>());
+  const incomingRef = useRef<HTMLDivElement | null>(null);
+  const fromTurn = useRef(false);
+  const [turn, setTurn] = useState<Turn | null>(null);
+  const [animateIn, setAnimateIn] = useState(false);
+  const [fontEpoch, setFontEpoch] = useState(0);
 
     const [query, setQuery] = useState('');
   const [searching, setSearching] = useState(false);
@@ -130,6 +144,24 @@ export default function App() {
 
   useEffect(() => {
     document.documentElement.dataset['design'] = String(DESIGN);
+  }, []);
+
+  // the Quran face decides how much text fits a page, so every measurement it changes is thrown away
+  useEffect(() => {
+    let alive = true;
+    const fonts = document.fonts;
+    if (fonts === undefined) return;
+    const reland = (): void => {
+      if (!alive) return;
+      fitCache.current.clear();
+      setFontEpoch((epoch) => epoch + 1);
+    };
+    fonts.load("20px 'KFGQPC Hafs V3'", 'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ').then(reland).catch(reland);
+    fonts.addEventListener('loadingdone', reland);
+    return () => {
+      alive = false;
+      fonts.removeEventListener('loadingdone', reland);
+    };
   }, []);
 
   useEffect(() => {
@@ -163,8 +195,19 @@ export default function App() {
   // the page is the unit of reading: load it, and point the reciter at its first surah
   useEffect(() => {
     let cancelled = false;
+    const cached = viewCache.current.get(page);
+    if (cached !== undefined) {
+      setView(cached);
+      const first = cached.blocks[0];
+      if (first !== undefined) setAudioSurah(first.surah.number);
+      window.scrollTo({ top: 0 });
+      return () => {
+        cancelled = true;
+      };
+    }
     fetchPage(page)
       .then((next) => {
+        viewCache.current.set(page, next);
         if (cancelled) return;
         setView(next);
         const first = next.blocks[0];
@@ -178,6 +221,31 @@ export default function App() {
       cancelled = true;
     };
   }, [page]);
+
+  // the pages either side are warmed while he reads, so a turn shows text at once
+  useEffect(() => {
+    if (nav !== 'mushaf' || view === null) return;
+    const wanted = [page + 1, page - 1, page + 2].filter(
+      (target) => target >= 1 && target <= pageCount && !viewCache.current.has(target),
+    );
+    if (wanted.length === 0) return;
+    let cancelled = false;
+    const id = window.setTimeout(() => {
+      for (const target of wanted) {
+        fetchPage(target)
+          .then((next) => {
+            if (!cancelled) viewCache.current.set(target, next);
+          })
+          .catch(() => {
+            // a page that will not load is retried when it is actually opened
+          });
+      }
+    }, 120);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(id);
+    };
+  }, [nav, view, page, pageCount]);
 
   useEffect(() => {
     try {
@@ -215,8 +283,8 @@ export default function App() {
         event.preventDefault();
         reader.toggle();
       }
-      if (event.key === 'ArrowLeft') turn(1);
-      if (event.key === 'ArrowRight') turn(-1);
+      if (event.key === 'ArrowLeft') turnPage(1);
+      if (event.key === 'ArrowRight') turnPage(-1);
     }
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -269,19 +337,70 @@ export default function App() {
     return reader.tafsir.ayahs.find((ayah) => ayah.ayah === reader.selectedAyah)?.text ?? null;
   }, [reader.tafsir, reader.selectedAyah]);
 
-  function turn(delta: number): void {
-    setPage((current) => Math.min(pageCount, Math.max(1, current + delta)));
+  function pageWidth(): number {
+    return textRef.current?.clientWidth ?? window.innerWidth;
   }
 
-  /* the page follows the finger, and lets go into the page it was pulled toward */
+  /** the page a turn would land on, with its text if it has already been warmed */
+  function preview(dir: 1 | -1): { target: number; view: PageView | null } | null {
+    const target = page + dir;
+    if (target < 1 || target > pageCount) return null;
+    const cached = viewCache.current.get(target) ?? null;
+    if (cached === null) {
+      fetchPage(target)
+        .then((next) => viewCache.current.set(target, next))
+        .catch(() => undefined);
+    }
+    return { target, view: cached };
+  }
+
+  function commit(target: number): void {
+    fromTurn.current = true;
+    setShowTafsir(false);
+    setShowPlayer(false);
+    setTurn(null);
+    setPage(target);
+    // the page that slid in is already in hand: show it in the same frame, so the old page never comes back
+    const cached = viewCache.current.get(target);
+    if (cached !== undefined) {
+      setView(cached);
+      const first = cached.blocks[0];
+      if (first !== undefined) setAudioSurah(first.surah.number);
+      window.scrollTo({ top: 0 });
+    }
+  }
+
+  function slideTo(target: number, dir: 1 | -1): void {
+    if (target === page) return;
+    const cached = viewCache.current.get(target) ?? null;
+    setShowTafsir(false);
+    setShowPlayer(false);
+    if (cached === null) {
+      commit(target);
+      return;
+    }
+    setTurn({ dir, target, view: cached, offset: dir * pageWidth(), phase: 'settle' });
+    window.setTimeout(() => commit(target), 240);
+  }
+
+  function turnPage(delta: number): void {
+    if (turn !== null) return;
+    const dir: 1 | -1 = delta > 0 ? 1 : -1;
+    const next = preview(dir);
+    if (next === null) return;
+    slideTo(next.target, dir);
+  }
+
+  /* the page follows the finger, and the next page waits underneath it */
   function onPointerDown(event: React.PointerEvent<HTMLElement>): void {
     if (event.pointerType === 'mouse' && event.button !== 0) return;
+    if (turn !== null) return;
     dragRef.current = { x: event.clientX, y: event.clientY, dx: 0, active: false };
   }
 
   function onPointerMove(event: React.PointerEvent<HTMLElement>): void {
     const start = dragRef.current;
-    if (start === null || drag.leaving !== null) return;
+    if (start === null) return;
     const dx = event.clientX - start.x;
     const dy = event.clientY - start.y;
     if (!start.active) {
@@ -292,7 +411,19 @@ export default function App() {
       document.body.style.userSelect = 'none';
     }
     start.dx = dx;
-    setDrag({ dx, leaving: null });
+    const dir: 1 | -1 = dx > 0 ? 1 : -1;
+    if (turn !== null && turn.dir === dir && turn.target === page + dir) {
+      setTurn({ ...turn, offset: dx, phase: 'follow' });
+      return;
+    }
+    const next = preview(dir);
+    setTurn({
+      dir,
+      target: next?.target ?? page,
+      view: next?.view ?? null,
+      offset: dx,
+      phase: 'follow',
+    });
   }
 
   function endDrag(): void {
@@ -300,19 +431,23 @@ export default function App() {
     dragRef.current = null;
     document.body.style.userSelect = '';
     if (start === null || !start.active) {
-      setDrag({ dx: 0, leaving: null });
+      if (turn !== null) setTurn(null);
       return;
     }
+    if (turn === null) return;
     const dx = start.dx;
-    if (Math.abs(dx) > 64) {
-      const direction = dx > 0 ? 1 : -1;
-      setDrag({ dx, leaving: direction });
-      window.setTimeout(() => {
-        turn(direction);
-        setDrag({ dx: 0, leaving: null });
-      }, 190);
+    const moved = turn.target !== page;
+    if (moved && Math.abs(dx) > 64) {
+      const target = turn.target;
+      if (turn.view === null) {
+        commit(target);
+        return;
+      }
+      setTurn({ ...turn, offset: turn.dir * pageWidth(), phase: 'settle' });
+      window.setTimeout(() => commit(target), 240);
     } else {
-      setDrag({ dx: 0, leaving: null });
+      setTurn({ ...turn, offset: 0, phase: 'back' });
+      window.setTimeout(() => setTurn(null), 230);
     }
   }
 
@@ -321,7 +456,7 @@ export default function App() {
     // the index knows the page of the surah's first ayah
     const entry = surahList.find((item) => item.number === surah);
     const target = entry?.firstPage ?? 1;
-    setPage(target);
+    slideTo(target, target >= page ? 1 : -1);
     setAudioSurah(surah);
     reader.selectAyah(1);
   }
@@ -336,7 +471,7 @@ export default function App() {
     if (targetPage === page) {
       document.getElementById(`ayah-${surah}-${ayah}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
     } else {
-      setPage(targetPage);
+      slideTo(targetPage, targetPage >= page ? 1 : -1);
       setJump({ page: targetPage, surah, ayah });
     }
   }
@@ -352,31 +487,66 @@ export default function App() {
     setShowTafsir(false);
   }
 
-  // the page text takes the largest size that still fits the screen, so a page reads without scrolling
+  // the page text takes the largest size that still fits the screen, so a page reads without scrolling.
+  // The size a page needs is measured once and remembered, so a turn never resizes the text after it shows.
+  function fitKey(target: number, box: HTMLElement): string {
+    return `${target}|${scale}|${tajweedOn ? 1 : 0}|${box.clientWidth}x${box.clientHeight}`;
+  }
+
+  function fitInto(host: HTMLElement, key: string): void {
+    const known = fitCache.current.get(key);
+    if (known !== undefined) {
+      host.style.setProperty('--fit', String(known));
+      return;
+    }
+    let low = 15;
+    let high = Math.round(30 * scale);
+    while (low < high) {
+      const mid = Math.ceil((low + high) / 2);
+      host.style.setProperty('--fit', String(mid));
+      if (host.scrollHeight <= host.clientHeight + 1) low = mid;
+      else high = mid - 1;
+    }
+    host.style.setProperty('--fit', String(low));
+    fitCache.current.set(key, low);
+  }
+
   useLayoutEffect(() => {
-    if (nav !== 'mushaf') return;
+    if (nav !== 'mushaf' || view === null) return;
     const box = textRef.current;
     if (box === null) return;
     const fit = (): void => {
-      let low = 15;
-      let high = Math.round(30 * scale);
-      while (low < high) {
-        const mid = Math.ceil((low + high) / 2);
-        box.style.setProperty('--fit', String(mid));
-        if (box.scrollHeight <= box.clientHeight + 1) low = mid;
-        else high = mid - 1;
-      }
-      box.style.setProperty('--fit', String(low));
+      fitInto(box, fitKey(view.page, box));
     };
     fit();
     const observer = new ResizeObserver(fit);
     observer.observe(box);
     return () => observer.disconnect();
-  }, [nav, view, tajweedOn, scale, showTafsir, showPlayer, page]);
+  }, [nav, view, tajweedOn, scale, showTafsir, showPlayer, fontEpoch]);
+
+  // the page sliding in is measured while it is still off to the side
+  useLayoutEffect(() => {
+    if (nav !== 'mushaf' || turn === null || turn.view === null) return;
+    const layer = incomingRef.current;
+    if (layer === null) return;
+    fitInto(layer, fitKey(turn.target, layer));
+  }, [nav, turn?.target, turn?.view, tajweedOn, scale, showTafsir, showPlayer, fontEpoch]);
+
+  useLayoutEffect(() => {
+    if (nav !== 'mushaf' || view === null) return;
+    if (fromTurn.current) {
+      fromTurn.current = false;
+      setAnimateIn(false);
+      return;
+    }
+    setAnimateIn(true);
+    const id = window.setTimeout(() => setAnimateIn(false), 260);
+    return () => window.clearTimeout(id);
+  }, [nav, view?.page]);
 
   function openPage(target: number): void {
     setNav('mushaf');
-    setPage(target);
+    slideTo(target, target >= page ? 1 : -1);
   }
 
   function remember(term: string): void {
@@ -448,9 +618,70 @@ export default function App() {
   );
 
   const blocks = view?.blocks ?? [];
-  const startsSurah = page === 1 || blocks[0]?.ayahs[0]?.number === 1;
 
   const titleText = `سورة ${blocks[0]?.surah.name ?? ''}، الجزء ${arabicNumber(view?.juz ?? 1)}`;
+
+  function renderBody(v: PageView, prefix: string, live: boolean) {
+    const b = v.blocks;
+    const starts = v.page === 1 || b[0]?.ayahs[0]?.number === 1;
+    return (
+      <>
+        {starts && b[0] !== undefined && (
+          <header className="page__head">
+            <div className="surah-band">
+              <span className="surah-band__side">{b[0].surah.revelation === 'makki' ? 'مكية' : 'مدنية'}</span>
+              <span className="surah-band__name">
+                <span className="surah-band__mark" aria-hidden="true">◆</span>
+                سورة {b[0].surah.name}
+                <span className="surah-band__mark" aria-hidden="true">◆</span>
+              </span>
+              <span className="surah-band__side surah-band__side--count">
+                الآيات {arabicNumber(b[0].surah.ayahCount)}
+              </span>
+            </div>
+            {v.page !== 1 && b[0].surah.number !== 9 && basmala !== '' && (
+              <p className="page__basmala">{basmala}</p>
+            )}
+          </header>
+        )}
+        {b.map((block) => (
+          <ol className="ayat" key={block.surah.number}>
+            {block.surah.number !== b[0]?.surah.number && (
+              <li className="ayat__surah">
+                <span className="ayat__surah-name">{block.surah.name}</span>
+              </li>
+            )}
+            {block.ayahs.map((ayah) => (
+              <AyahView
+                key={`${block.surah.number}-${ayah.number}`}
+                idPrefix={`${prefix}${block.surah.number}-`}
+                ayah={ayah}
+                activeAyah={live && block.surah.number === audioSurah ? reader.activeAyah : -1}
+                activeWord={live && block.surah.number === audioSurah ? reader.activeWord : null}
+                selectedAyah={live && block.surah.number === audioSurah ? reader.selectedAyah : -1}
+                playing={live && reader.playing}
+                tajweedOn={tajweedOn}
+                tafsirText={live ? tafsirText : null}
+                tafsirSource={reader.tafsir?.sourceName ?? null}
+                onSelectAyah={(number) => {
+                  if (!live) return;
+                  if (block.surah.number !== audioSurah) setAudioSurah(block.surah.number);
+                  reader.selectAyah(number);
+                  setShowTafsir(true);
+                  setShowPlayer(false);
+                }}
+                onPlayAyah={(number) => {
+                  if (!live) return;
+                  if (block.surah.number !== audioSurah) setAudioSurah(block.surah.number);
+                  reader.playAyah(number);
+                }}
+              />
+            ))}
+          </ol>
+        ))}
+      </>
+    );
+  }
 
   if (nav === 'mushaf') {
     return (
@@ -482,65 +713,41 @@ export default function App() {
         </header>
 
         <main className="rtext" ref={textRef}>
-        <article
-          className={`page${drag.dx !== 0 ? ' page--drag' : ''}${drag.leaving !== null ? ' page--leaving' : ''}`}
-          aria-label="نص الصفحة"
-          onPointerDown={onPointerDown}
-          onPointerMove={onPointerMove}
-          onPointerUp={endDrag}
-          onPointerCancel={endDrag}
-          style={{
-            transform: `translateX(${drag.leaving !== null ? drag.leaving * 105 : drag.dx}px)`,
-            opacity: drag.dx === 0 ? 1 : Math.max(0.35, 1 - Math.abs(drag.dx) / 520),
-          }}
-        >
-          {startsSurah && (
-          <header className="page__head">
-            <p className="page__kicker">
-              {blocks.length > 1 ? blocks.map((block) => block.surah.name).join(' · ') : 'سورة'}
-            </p>
-            <h1 className="page__title">{blocks[0]?.surah.name ?? 'الملك'}</h1>
-            <p className="page__rule" aria-hidden="true" />
-            {page !== 1 && blocks[0]?.surah.number !== 9 && basmala !== '' && <p className="page__basmala">{basmala}</p>}
-          </header>
+          {turn !== null && turn.view !== null && (
+            <div
+              className="rtext__layer"
+              ref={incomingRef}
+              aria-hidden="true"
+              style={{
+                transform: `translateX(calc(${turn.offset}px - ${turn.dir * 100}%))`,
+                transition:
+                  turn.phase === 'follow' ? 'none' : 'transform 240ms cubic-bezier(.22,.61,.36,1)',
+              }}
+            >
+              <article className="page">{renderBody(turn.view, 'ghost-', false)}</article>
+            </div>
           )}
-
-          {view === null && <p className="page__loading">جارٍ تحضير الصفحة…</p>}
-
-          {blocks.map((block) => (
-            <ol className="ayat" key={block.surah.number}>
-              {block.surah.number !== blocks[0]?.surah.number && (
-                <li className="ayat__surah">
-                  <span className="ayat__surah-name">{block.surah.name}</span>
-                </li>
-              )}
-              {block.ayahs.map((ayah) => (
-                <AyahView
-                  key={`${block.surah.number}-${ayah.number}`}
-                  idPrefix={`ayah-${block.surah.number}-`}
-                  ayah={ayah}
-                  activeAyah={block.surah.number === audioSurah ? reader.activeAyah : -1}
-                  activeWord={block.surah.number === audioSurah ? reader.activeWord : null}
-                  selectedAyah={block.surah.number === audioSurah ? reader.selectedAyah : -1}
-                  playing={reader.playing}
-                  tajweedOn={tajweedOn}
-                  tafsirText={tafsirText}
-                  tafsirSource={reader.tafsir?.sourceName ?? null}
-                  onSelectAyah={(number) => {
-                    if (block.surah.number !== audioSurah) setAudioSurah(block.surah.number);
-                    reader.selectAyah(number);
-                    setShowTafsir(true);
-                    setShowPlayer(false);
-                  }}
-                  onPlayAyah={(number) => {
-                    if (block.surah.number !== audioSurah) setAudioSurah(block.surah.number);
-                    reader.playAyah(number);
-                  }}
-                />
-              ))}
-            </ol>
-          ))}
-        </article>
+          <article
+            className={`page${turn !== null && turn.phase === 'follow' ? ' page--drag' : ''}${animateIn ? ' page--enter' : ''}`}
+            aria-label="نص الصفحة"
+            onPointerDown={onPointerDown}
+            onPointerMove={onPointerMove}
+            onPointerUp={endDrag}
+            onPointerCancel={endDrag}
+            style={
+              turn === null
+                ? undefined
+                : {
+                    transform: `translateX(${turn.offset}px)`,
+                    opacity: 1 - Math.min(0.45, Math.abs(turn.offset) / 1400),
+                    transition:
+                      turn.phase === 'follow' ? 'none' : 'transform 240ms cubic-bezier(.22,.61,.36,1), opacity 240ms linear',
+                  }
+            }
+          >
+            {view === null && <p className="page__loading">جارٍ تحضير الصفحة…</p>}
+            {view !== null && renderBody(view, 'ayah-', true)}
+          </article>
         </main>
 
         {showTafsir && (
@@ -571,7 +778,7 @@ export default function App() {
           page={page}
           pageCount={pageCount}
           playing={reader.playing}
-          onPage={setPage}
+          onPage={openPage}
           onToggle={onPlay}
         />
       </div>
