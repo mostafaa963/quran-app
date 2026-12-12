@@ -1,4 +1,5 @@
 import recitersRaw from './reciters.json';
+import { loadChunk, loadMeta } from './chunks';
 import type {
   Ayah,
   AyahTiming,
@@ -170,25 +171,26 @@ export async function fetchSurahMeta(surah: number): Promise<SurahMeta> {
 }
 
 export async function fetchSurahText(surah: number): Promise<SurahText> {
-  const { mushaf } = await bundle();
-  const entry = mushaf.surahs.find((item) => item.n === surah);
+  const meta = await loadMeta();
+  const entry = meta.surahs.find((item) => item.n === surah);
   if (entry === undefined) throw new Error('السورة غير موجودة في النسخة المحفوظة');
-  const ayahs: Ayah[] = entry.ayahs.map((words, index) => ({
+  const words = await loadChunk<string[][]>('s', surah);
+  const ayahs: Ayah[] = words.map((list, index) => ({
     number: index + 1,
-    words: words.map((uthmani, wordIndex): Word => ({ index: wordIndex + 1, uthmani, plain: uthmani, id: 0 })),
+    words: list.map((uthmani, wordIndex): Word => ({ index: wordIndex + 1, uthmani, plain: uthmani, id: 0 })),
   }));
   return {
     meta: {
       number: entry.n,
       name: entry.name,
-      ayahCount: entry.ayahs.length,
+      ayahCount: entry.count,
       revelation: entry.rev,
       juzStart: 0,
       juzEnd: 0,
     },
     ayahs,
-    edition: mushaf.edition,
-    counting: mushaf.counting,
+    edition: meta.edition,
+    counting: meta.counting,
   };
 }
 
@@ -218,11 +220,11 @@ export async function fetchWordTimings(surah: number): Promise<WordTiming[]> {
 export async function fetchTafsir(surah: number, editionId: string): Promise<Tafsir> {
   // the bundled edition is the one that works with no network
   if (editionId === DEFAULT_TAFSIR) {
-    const { tafsir } = await bundle();
-    const texts = tafsir.bySurah[String(surah)] ?? [];
+    const meta = await loadMeta();
+    const texts = await loadChunk<string[]>('t', surah);
     return {
       editionId,
-      sourceName: tafsir.sourceName,
+      sourceName: meta.tafsirSource,
       ayahs: texts.map((text, index) => ({ ayah: index + 1, text })),
     };
   }
@@ -256,23 +258,15 @@ export async function fetchWordGlosses(surah: number, ayah: number): Promise<Wor
  * carries the Uthmani string for display.
  * ------------------------------------------------------------------ */
 
-/** The bundled text and tafsir, loaded once on demand as their own chunk. */
-let bundlePromise: Promise<typeof import('./offline/data')> | null = null;
-
-function bundle(): Promise<typeof import('./offline/data')> {
-  if (bundlePromise === null) bundlePromise = import('./offline/data');
-  return bundlePromise;
-}
-
 export async function fetchSurahList(): Promise<SurahEntry[]> {
-  const { mushaf } = await bundle();
-  return mushaf.surahs.map((entry) => ({
+  const meta = await loadMeta();
+  return meta.surahs.map((entry) => ({
     number: entry.n,
     name: entry.name,
-    ayahCount: entry.ayahs.length,
+    ayahCount: entry.count,
     revelation: entry.rev,
     juzStart: 0,
-    firstPage: entry.pages?.[0] ?? 1,
+    firstPage: entry.first,
   }));
 }
 
@@ -288,27 +282,28 @@ export interface PageView {
 }
 
 export async function fetchPageCount(): Promise<number> {
-  const { mushaf } = await bundle();
-  return mushaf.pageCount ?? 604;
+  const meta = await loadMeta();
+  return meta.pageCount;
 }
 
 /** One mushaf page: the ayat printed on it, grouped by surah. */
 export async function fetchPage(page: number): Promise<PageView> {
-  const { mushaf, tajweed } = await bundle();
+  const meta = await loadMeta();
+  const groups = meta.pages[String(page)] ?? [];
   const blocks: PageBlock[] = [];
-  for (const entry of mushaf.surahs) {
-    const pages = entry.pages;
-    if (pages === undefined) continue;
-    const start = pages.indexOf(page);
-    if (start === -1) continue;
-    let end = start;
-    while (end + 1 < pages.length && pages[end + 1] === page) end += 1;
+  for (const [surahNumber, from, to] of groups) {
+    const entry = meta.surahs.find((item) => item.n === surahNumber);
+    if (entry === undefined) continue;
+    const [texts, marked] = await Promise.all([
+      loadChunk<string[][]>('s', surahNumber),
+      loadChunk<string[]>('j', surahNumber),
+    ]);
     const ayahs: Ayah[] = [];
-    for (let i = start; i <= end; i += 1) {
-      const words = entry.ayahs[i] ?? [];
+    for (let number = from; number <= to; number += 1) {
+      const words = texts[number - 1] ?? [];
       ayahs.push({
-        number: i + 1,
-        tajweed: tajweed.bySurah[String(entry.n)]?.[i],
+        number,
+        tajweed: marked[number - 1],
         words: words.map((uthmani, index): Word => ({ index: index + 1, uthmani, plain: uthmani, id: 0 })),
       });
     }
@@ -316,15 +311,15 @@ export async function fetchPage(page: number): Promise<PageView> {
       surah: {
         number: entry.n,
         name: entry.name,
-        ayahCount: entry.ayahs.length,
+        ayahCount: entry.count,
         revelation: entry.rev,
         juzStart: 0,
-        firstPage: pages[0] ?? 1,
+        firstPage: entry.first,
       },
       ayahs,
     });
   }
-  return { page, blocks, juz: tajweed.pageJuz[page - 1] ?? 1 };
+  return { page, blocks, juz: meta.pageJuz[page - 1] ?? 1 };
 }
 
 interface IndexedHit extends SearchHit {
@@ -354,24 +349,46 @@ export function normalizeArabic(input: string): string {
 
 function loadQuranIndex(): Promise<IndexedHit[]> {
   if (indexPromise !== null) return indexPromise;
-  indexPromise = bundle().then(({ mushaf }) => {
+  indexPromise = (async () => {
+    const meta = await loadMeta();
     const hits: IndexedHit[] = [];
-    for (const surah of mushaf.surahs) {
-      surah.ayahs.forEach((words, index) => {
-        const text = words.join(' ');
-        hits.push({
-          surah: surah.n,
-          surahName: surah.name,
-          ayah: index + 1,
-          page: surah.pages?.[index] ?? 1,
-          text,
-          norm: normalizeArabic(text),
+    // the text files load in small batches, only when someone searches
+    for (let start = 0; start < meta.surahs.length; start += 12) {
+      const batch = meta.surahs.slice(start, start + 12);
+      const loaded = await Promise.all(batch.map((entry) => loadChunk<string[][]>('s', entry.n)));
+      batch.forEach((entry, position) => {
+        const ayahs = loaded[position] ?? [];
+        const pagesOf = pageOfAyahs(meta.pages, entry.n);
+        ayahs.forEach((words, index) => {
+          const text = words.join(' ');
+          hits.push({
+            surah: entry.n,
+            surahName: entry.name,
+            ayah: index + 1,
+            page: pagesOf[index] ?? 1,
+            text,
+            norm: normalizeArabic(text),
+          });
         });
       });
     }
     return hits;
+  })();
+  indexPromise.catch(() => {
+    indexPromise = null;
   });
   return indexPromise;
+}
+
+function pageOfAyahs(pages: Record<string, [number, number, number][]>, surah: number): number[] {
+  const out: number[] = [];
+  for (const [page, groups] of Object.entries(pages)) {
+    for (const [n, from, to] of groups) {
+      if (n !== surah) continue;
+      for (let ayah = from; ayah <= to; ayah += 1) out[ayah - 1] = Number(page);
+    }
+  }
+  return out;
 }
 
 export interface SearchResult {
@@ -394,16 +411,13 @@ export async function searchQuran(query: string, limit = 40): Promise<SearchResu
 }
 
 export async function fetchTajweedSource(): Promise<string> {
-  const { tajweed } = await bundle();
-  return tajweed.sourceName;
+  return (await loadMeta()).tajweedSource;
 }
 
 export async function fetchJuzStarts(): Promise<{ juz: number; surah: number; ayah: number; page: number }[]> {
-  const { tajweed } = await bundle();
-  return tajweed.juzStarts;
+  return (await loadMeta()).juzStarts;
 }
 
 export async function fetchPageJuz(): Promise<number[]> {
-  const { tajweed } = await bundle();
-  return tajweed.pageJuz;
+  return (await loadMeta()).pageJuz;
 }
