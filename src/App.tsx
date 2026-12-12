@@ -545,18 +545,22 @@ export default function App() {
 
         {showTafsir && (
           <section className="rsheet" role="dialog" aria-label="التفسير">
-            <button type="button" className="rsheet__close" onClick={() => setShowTafsir(false)} aria-label="إغلاق التفسير">
-              ✕
-            </button>
+            <div className="rsheet__bar">
+              <button type="button" className="rsheet__close" onClick={() => setShowTafsir(false)} aria-label="إغلاق التفسير">
+                ✕
+              </button>
+            </div>
             {tafsirNode}
           </section>
         )}
 
         {showPlayer && (
           <section className="rsheet" role="dialog" aria-label="المشغّل">
-            <button type="button" className="rsheet__close" onClick={() => setShowPlayer(false)} aria-label="إغلاق المشغّل">
-              ✕
-            </button>
+            <div className="rsheet__bar">
+              <button type="button" className="rsheet__close" onClick={() => setShowPlayer(false)} aria-label="إغلاق المشغّل">
+                ✕
+              </button>
+            </div>
             {playerNode}
           </section>
         )}
