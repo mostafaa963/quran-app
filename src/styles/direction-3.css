@@ -1,0 +1,320 @@
+/* ============================================================
+   Direction 3 — استماع ليلي
+   A listening desk: the reciter and the tafsir sit in one console
+   above the text, and the ayah being recited grows while the rest
+   recede. Posture: listen and follow, at night, with the lights off.
+   ============================================================ */
+
+[data-design='3'] {
+  --bg: #0b100e;
+  --page: #0b100e;
+  --surface: #131a17;
+  --surface-2: #1a2320;
+  --ink: #ece5d5;
+  --muted: #8b9189;
+  --line: #26302b;
+  --accent: #d6ab55;
+  --accent-ink: #17110a;
+  --track: #232d28;
+  --word-hover: rgba(214, 171, 85, 0.14);
+  --word-picked: rgba(214, 171, 85, 0.3);
+  --accent-wash: rgba(214, 171, 85, 0.1);
+  --danger: #d98b7a;
+}
+
+[data-design='3'] body {
+  background:
+    radial-gradient(90% 60% at 50% -10%, #16211c 0%, #0b100e 60%),
+    #0b100e;
+  color-scheme: dark;
+}
+
+[data-design='3'] .topbar {
+  border-bottom-color: var(--line);
+}
+
+[data-design='3'] .topbar__note {
+  color: var(--muted);
+}
+
+[data-design='3'] .chip {
+  background: rgba(255, 255, 255, 0.03);
+}
+
+[data-design='3'] .stage {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: 'rail' 'page';
+  gap: 26px;
+  padding-top: 22px;
+}
+
+/* the console: player and tafsir side by side, above the text */
+[data-design='3'] .rail {
+  grid-area: rail;
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
+  grid-template-areas: 'player tafsir';
+  gap: 12px;
+  align-items: stretch;
+  padding: 12px 0;
+  background: linear-gradient(180deg, #0b100e 70%, rgba(11, 16, 14, 0));
+}
+
+[data-design='3'] .player {
+  grid-area: player;
+  background: linear-gradient(180deg, #16201c 0%, #121917 100%);
+  border-color: #2a352f;
+}
+
+[data-design='3'] .tafsir {
+  grid-area: tafsir;
+  background: var(--surface);
+  border-color: #2a352f;
+}
+
+[data-design='3'] .words {
+  grid-area: words;
+  background: var(--surface);
+  border-color: #2a352f;
+}
+
+[data-design='3'] .player__now-value {
+  font-family: var(--font-quran);
+  font-size: 34px;
+  font-weight: 400;
+  color: var(--accent);
+}
+
+[data-design='3'] .player__controls {
+  gap: 10px;
+}
+
+[data-design='3'] .round {
+  border-color: #303b35;
+}
+
+[data-design='3'] .round--main {
+  width: 50px;
+  height: 50px;
+  box-shadow: 0 0 0 6px rgba(214, 171, 85, 0.09);
+}
+
+[data-design='3'] .player__bar {
+  height: 5px;
+  margin-top: 18px;
+}
+
+[data-design='3'] .player__fill {
+  box-shadow: 0 0 12px rgba(214, 171, 85, 0.45);
+}
+
+[data-design='3'] .rate.is-on {
+  background: rgba(214, 171, 85, 0.16);
+  color: var(--accent);
+}
+
+[data-design='3'] .tafsir__text {
+  font-family: var(--font-naskh);
+  font-size: 14.5px;
+  line-height: 1.95;
+  max-height: 132px;
+  overflow: auto;
+}
+
+[data-design='3'] .tafsir__foot {
+  border-top-color: #2a352f;
+}
+
+[data-design='3'] .words__list {
+  max-height: 96px;
+  overflow: auto;
+}
+
+[data-design='3'] .words__uthmani {
+  font-size: 24px;
+}
+
+/* focus list: the recited ayah grows, the rest recede */
+[data-design='3'] .page {
+  grid-area: page;
+  min-width: 0;
+}
+
+[data-design='3'] .page__head {
+  display: none;
+}
+
+[data-design='3'] .ayat {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  text-align: center;
+}
+
+[data-design='3'] .ayah {
+  padding: 10px 14px;
+  border-radius: var(--r-md);
+  border: 1px solid transparent;
+  transition: background var(--dur) var(--ease), border-color var(--dur) var(--ease);
+}
+
+[data-design='3'] .ayah__line {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 10px;
+}
+
+[data-design='3'] .ayah__text {
+  font-family: var(--font-quran);
+  font-size: 20px;
+  line-height: 1.95;
+  color: var(--ink);
+  opacity: 0.32;
+  transition: opacity var(--dur) var(--ease), font-size var(--dur) var(--ease);
+}
+
+[data-design='3'] .ayah.is-active .ayah__text {
+  font-size: 33px;
+  line-height: 1.85;
+  opacity: 1;
+  color: #fff8e9;
+}
+
+[data-design='3'] .ayah.is-selected .ayah__text {
+  opacity: 0.85;
+}
+
+[data-design='3'] .ayah.is-active {
+  background: rgba(214, 171, 85, 0.06);
+  border-color: rgba(214, 171, 85, 0.22);
+}
+
+[data-design='3'] .ayah__marker {
+  flex: 0 0 auto;
+  width: 22px;
+  height: 22px;
+  border: 1px solid #33413a;
+  border-radius: 50%;
+  font-size: 9px;
+  color: var(--muted);
+  align-self: center;
+}
+
+[data-design='3'] .ayah.is-active .ayah__marker {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+[data-design='3'] .ayah__tools {
+  display: none;
+}
+
+[data-design='3'] .ayah.is-active .ayah__tools {
+  display: inline-flex;
+}
+
+[data-design='3'] .ayah__tafsir {
+  display: none;
+}
+
+[data-design='3'] .word.is-sounding {
+  background: rgba(214, 171, 85, 0.2);
+  color: #f6e6c0;
+  box-shadow: inset 0 -0.1em 0 rgba(214, 171, 85, 0.75);
+}
+
+[data-design='3'] .sources {
+  border-top-color: var(--line);
+}
+
+[data-design='3'] .sources a:hover {
+  color: var(--accent);
+}
+
+@media (max-width: 1024px) {
+  [data-design='3'] .rail {
+    position: static;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'player'
+      'tafsir'
+      'words';
+    background: none;
+  }
+
+  [data-design='3'] .tafsir__text {
+    max-height: none;
+  }
+}
+
+@media (max-width: 700px) {
+  [data-design='3'] .app {
+    padding: 18px 14px 40px;
+  }
+
+  /* phone posture: the console collapses to the player alone, which stays on
+     screen; tafsir and words follow the text they belong to */
+  [data-design='3'] .stage {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: none;
+    gap: 16px;
+  }
+
+  [data-design='3'] .rail {
+    display: contents;
+  }
+
+  [data-design='3'] .page {
+    grid-area: auto;
+    order: 2;
+  }
+
+  [data-design='3'] .player {
+    grid-area: auto;
+    order: 1;
+    position: sticky;
+    top: 0;
+    z-index: 4;
+    margin: 0 -14px;
+    padding: 12px 14px;
+    border-radius: 0;
+    border-inline: 0;
+    border-top: 0;
+    background: linear-gradient(180deg, #16201c 0%, #101715 100%);
+    box-shadow: 0 18px 28px -26px #000;
+  }
+
+  [data-design='3'] .player__now {
+    display: none;
+  }
+
+  [data-design='3'] .tafsir {
+    grid-area: auto;
+    order: 3;
+  }
+
+  [data-design='3'] .words {
+    grid-area: auto;
+    order: 4;
+  }
+
+  [data-design='3'] .ayat {
+    text-align: right;
+  }
+
+  [data-design='3'] .ayah__line {
+    justify-content: flex-start;
+  }
+
+  [data-design='3'] .ayah__text {
+    font-size: 19px;
+  }
+
+  [data-design='3'] .ayah.is-active .ayah__text {
+    font-size: 25px;
+  }
+}

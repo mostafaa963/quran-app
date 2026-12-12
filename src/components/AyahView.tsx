@@ -1,0 +1,89 @@
+import { Fragment } from 'react';
+import type { Ayah } from '../data/types';
+import { arabicNumber } from '../lib/timings';
+
+interface AyahViewProps {
+  ayah: Ayah;
+  activeAyah: number;
+  activeWord: number | null;
+  selectedAyah: number;
+  playing: boolean;
+  tafsirText: string | null;
+  tafsirSource: string | null;
+  onSelectAyah: (ayah: number) => void;
+  onPlayAyah: (ayah: number) => void;
+}
+
+/**
+ * One ayah. The words are spans rather than buttons: three hundred tab stops
+ * would bury the page for keyboard users, so the ayah's own tools carry the
+ * accessible path to the same panel.
+ */
+export function AyahView({
+  ayah,
+  activeAyah,
+  activeWord,
+  selectedAyah,
+  playing,
+  tafsirText,
+  tafsirSource,
+  onSelectAyah,
+  onPlayAyah,
+}: AyahViewProps) {
+  const isActive = activeAyah === ayah.number;
+  const isSelected = selectedAyah === ayah.number;
+  const isReciting = playing && isActive;
+
+  return (
+    <li
+      id={`ayah-${ayah.number}`}
+      className={`ayah${isActive ? ' is-active' : ''}${isSelected ? ' is-selected' : ''}${isReciting ? ' is-reciting' : ''}`}
+      aria-current={isActive ? 'true' : undefined}
+    >
+      <div className="ayah__line">
+        <span className="ayah__text">
+          {ayah.words.map((word) => (
+            <Fragment key={word.index}>
+            <span
+              className={`word${isReciting && activeWord === word.index ? ' is-sounding' : ''}`}
+              data-word={word.index}
+              onClick={() => onSelectAyah(ayah.number)}
+            >
+              {word.uthmani}
+            </span>{' '}
+            </Fragment>
+          ))}
+        </span>
+        <span className="ayah__marker" aria-label={`الآية ${arabicNumber(ayah.number)}`}>
+          {arabicNumber(ayah.number)}
+        </span>
+      </div>
+
+      <div className="ayah__tools">
+        <button
+          type="button"
+          className="tool"
+          onClick={() => onPlayAyah(ayah.number)}
+          aria-label={`استمع إلى الآية ${arabicNumber(ayah.number)}`}
+        >
+          <span className="tool__glyph" aria-hidden="true">▶</span>
+        </button>
+        <button
+          type="button"
+          className="tool tool--label"
+          onClick={() => onSelectAyah(ayah.number)}
+          aria-pressed={isSelected}
+        >
+          تفسير
+        </button>
+      </div>
+
+      {isSelected && tafsirText !== null && (
+        <div className="ayah__tafsir">
+          <p className="ayah__tafsir-text">{tafsirText}</p>
+          {tafsirSource !== null && <p className="ayah__tafsir-source">المصدر: {tafsirSource}</p>}
+        </div>
+      )}
+    </li>
+  );
+}

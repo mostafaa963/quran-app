@@ -1,0 +1,255 @@
+/* ============================================================
+   Direction 5 — آية واحدة
+   Nothing but the ayah being recited: one ayah fills the screen at
+   reading size, the tafsir sits quietly beneath it, and the player
+   is a thin bar at the foot of the window. Posture: follow the
+   recitation with your eyes, hands free, no list to scroll.
+   ============================================================ */
+
+[data-design='5'] {
+  --bg: #fbfaf7;
+  --page: #ffffff;
+  --surface: #ffffff;
+  --surface-2: #f4f1ea;
+  --ink: #141312;
+  --muted: #7a746c;
+  --line: #e6e1d8;
+  --accent: #b4531f;
+  --accent-ink: #fff8f2;
+  --track: #ece7de;
+  --word-hover: #f7f0e8;
+  --word-picked: rgba(180, 83, 31, 0.16);
+  --accent-wash: rgba(180, 83, 31, 0.07);
+  --danger: #a33a1f;
+}
+
+[data-design='5'] body {
+  background: var(--bg);
+}
+
+[data-design='5'] .app {
+  max-width: 1000px;
+  padding-bottom: 130px;
+}
+
+[data-design='5'] .topbar {
+  border-bottom-color: var(--line);
+}
+
+[data-design='5'] .topbar__note {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+[data-design='5'] .chip {
+  border-color: var(--line);
+  background: var(--surface);
+  color: var(--muted);
+}
+
+[data-design='5'] .stage {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: 'page' 'rail';
+  gap: 22px;
+  padding-top: 8px;
+}
+
+/* ---------- the one ayah ---------- */
+
+[data-design='5'] .page {
+  grid-area: page;
+  padding: 18px 30px 6px;
+  background: transparent;
+  border: 0;
+}
+
+[data-design='5'] .page__head {
+  padding-bottom: 26px;
+  opacity: 0.85;
+}
+
+[data-design='5'] .page__kicker {
+  font-size: 10px;
+  letter-spacing: 0.4em;
+  color: var(--accent);
+}
+
+[data-design='5'] .page__title {
+  font-family: var(--font-quran);
+  font-size: 26px;
+  font-weight: 400;
+}
+
+[data-design='5'] .page__rule {
+  display: none;
+}
+
+[data-design='5'] .page__basmala {
+  font-size: 19px;
+  color: var(--muted);
+  margin-top: 6px;
+}
+
+[data-design='5'] .ayat {
+  font-family: var(--font-quran);
+  font-size: 44px;
+  line-height: 2.05;
+  text-align: center;
+  min-height: 44vh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+/* only the ayah being recited is on screen */
+[data-design='5'] .ayah {
+  display: none;
+}
+
+[data-design='5'] .ayah.is-active {
+  display: block;
+  animation: d5-in 420ms var(--ease) both;
+}
+
+@keyframes d5-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+[data-design='5'] .ayah__line {
+  display: block;
+}
+
+[data-design='5'] .ayah__text {
+  display: block;
+}
+
+[data-design='5'] .word {
+  padding: 0 2px;
+  border-radius: 4px;
+}
+
+[data-design='5'] .word.is-sounding {
+  background: var(--accent-wash);
+  box-shadow: inset 0 -0.08em 0 var(--accent);
+  color: var(--ink);
+}
+
+[data-design='5'] .ayah__marker {
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  margin: 20px auto 0;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  font-size: 12px;
+  color: var(--accent);
+  background: var(--surface);
+}
+
+[data-design='5'] .ayah__tools {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+[data-design='5'] .ayah__tafsir {
+  display: none;
+}
+
+/* ---------- tafsir under the ayah, player at the foot ---------- */
+
+[data-design='5'] .rail {
+  grid-area: rail;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+[data-design='5'] .tafsir {
+  order: 1;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: 0 24px 40px -38px rgba(20, 19, 18, 0.6);
+}
+
+[data-design='5'] .tafsir__text {
+  font-family: var(--font-naskh);
+  font-size: 16px;
+  line-height: 2.15;
+}
+
+[data-design='5'] .tafsir__actions {
+  display: flex;
+}
+
+[data-design='5'] .tafsir__actions .tool {
+  background: transparent;
+  border-color: var(--line);
+}
+
+[data-design='5'] .player {
+  order: 2;
+  position: fixed;
+  inset-inline: 0;
+  bottom: 0;
+  z-index: 5;
+  margin: 0 auto;
+  max-width: 1000px;
+  border-radius: 18px 18px 0 0;
+  border-bottom: 0;
+  background: var(--surface);
+  box-shadow: 0 -20px 40px -34px rgba(20, 19, 18, 0.7);
+}
+
+[data-design='5'] .player__now {
+  display: none;
+}
+
+[data-design='5'] .round--main {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+[data-design='5'] .sources {
+  border-top-color: var(--line);
+}
+
+@media (max-width: 700px) {
+  [data-design='5'] .app {
+    padding: 18px 16px 130px;
+  }
+
+  [data-design='5'] .page {
+    padding: 10px 4px 4px;
+  }
+
+  [data-design='5'] .ayat {
+    font-size: 31px;
+    line-height: 1.95;
+    min-height: 38vh;
+  }
+
+  [data-design='5'] .page__head {
+    padding-bottom: 18px;
+  }
+
+  [data-design='5'] .ayah__marker {
+    width: 30px;
+    height: 30px;
+    margin-top: 14px;
+  }
+
+  [data-design='5'] .player {
+    border-radius: 14px 14px 0 0;
+  }
+}

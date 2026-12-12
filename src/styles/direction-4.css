@@ -1,0 +1,316 @@
+/* ============================================================
+   Direction 4 — المصحف المفتوح
+   The surah as an open book: a two-page spread with a spine, text
+   flowing across both pages, the player and the tafsir laid out
+   beneath the spread like a reading desk. Posture: sit and read
+   a mushaf you can hold, in pages rather than a scrolling strip.
+   ============================================================ */
+
+[data-design='4'] {
+  --bg: #e7e0d0;
+  --page: #f8f4e9;
+  --surface: #fbf8f0;
+  --surface-2: #efe8d8;
+  --ink: #1d2b3a;
+  --muted: #6c7684;
+  --line: #d8cfba;
+  --accent: #1f3550;
+  --accent-ink: #f8f4e9;
+  --track: #e2d9c6;
+  --word-hover: #eae2cf;
+  --word-picked: rgba(31, 53, 80, 0.16);
+  --accent-wash: rgba(31, 53, 80, 0.06);
+  --danger: #8a3b2a;
+}
+
+[data-design='4'] body {
+  background:
+    radial-gradient(120% 80% at 50% 0%, #efe8da 0%, #e7e0d0 55%, #ded5c2 100%);
+}
+
+[data-design='4'] .app {
+  max-width: 1240px;
+}
+
+[data-design='4'] .topbar {
+  border-bottom-color: rgba(31, 53, 80, 0.16);
+}
+
+[data-design='4'] .topbar__note {
+  font-size: 12px;
+}
+
+[data-design='4'] .chip {
+  border-color: rgba(31, 53, 80, 0.2);
+  background: rgba(255, 255, 255, 0.4);
+  color: var(--muted);
+}
+
+[data-design='4'] .stage {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: 'page' 'rail';
+  gap: 18px;
+  padding-top: 26px;
+}
+
+/* ---------- the spread ---------- */
+
+[data-design='4'] .page {
+  grid-area: page;
+  position: relative;
+  padding: 42px 58px 48px;
+  background: var(--page);
+  border: 1px solid rgba(31, 53, 80, 0.16);
+  border-radius: 4px;
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.8) inset,
+    0 50px 80px -60px rgba(30, 40, 55, 0.8),
+    0 3px 8px rgba(30, 40, 55, 0.06);
+}
+
+[data-design='4'] .page::before {
+  content: '';
+  position: absolute;
+  inset: 12px;
+  border: 1px solid rgba(31, 53, 80, 0.12);
+  border-radius: 2px;
+  pointer-events: none;
+}
+
+/* the spine: the two pages meet in the middle of the spread */
+[data-design='4'] .page::after {
+  content: '';
+  position: absolute;
+  top: 26px;
+  bottom: 26px;
+  left: 50%;
+  width: 46px;
+  transform: translateX(-50%);
+  background: linear-gradient(
+    90deg,
+    rgba(31, 53, 80, 0) 0%,
+    rgba(31, 53, 80, 0.07) 42%,
+    rgba(31, 53, 80, 0.12) 50%,
+    rgba(31, 53, 80, 0.07) 58%,
+    rgba(31, 53, 80, 0) 100%
+  );
+  pointer-events: none;
+}
+
+[data-design='4'] .page__head {
+  position: relative;
+  z-index: 1;
+  padding-bottom: 18px;
+}
+
+[data-design='4'] .page__kicker {
+  font-family: var(--font-display);
+  font-size: 10px;
+  letter-spacing: 0.42em;
+}
+
+[data-design='4'] .page__title {
+  font-family: var(--font-quran);
+  font-size: 34px;
+  font-weight: 400;
+}
+
+[data-design='4'] .page__rule {
+  width: 120px;
+  margin: 10px auto 12px;
+}
+
+[data-design='4'] .page__basmala {
+  font-size: 21px;
+  color: var(--ink);
+  opacity: 0.9;
+}
+
+[data-design='4'] .ayat {
+  position: relative;
+  z-index: 1;
+  column-count: 2;
+  column-gap: 84px;
+  font-family: var(--font-quran);
+  font-size: 24px;
+  line-height: 2.2;
+  text-align: justify;
+  text-justify: inter-word;
+  word-spacing: 0.04em;
+}
+
+[data-design='4'] .ayah,
+[data-design='4'] .ayah__line,
+[data-design='4'] .ayah__text {
+  display: inline;
+}
+
+[data-design='4'] .word {
+  padding: 0 1.5px;
+  border-radius: 3px;
+  box-decoration-break: clone;
+}
+
+[data-design='4'] .word.is-sounding {
+  background: rgba(31, 53, 80, 0.1);
+  color: var(--ink);
+  box-shadow: inset 0 -0.1em 0 rgba(31, 53, 80, 0.55);
+}
+
+[data-design='4'] .ayah__marker {
+  position: relative;
+  width: 25px;
+  height: 25px;
+  margin: 0 5px;
+  border: 1px solid rgba(31, 53, 80, 0.5);
+  border-radius: 50%;
+  font-size: 9.5px;
+  line-height: 1;
+  vertical-align: middle;
+  background: var(--page);
+  box-shadow: inset 0 0 0 3px var(--page), inset 0 0 0 4px rgba(31, 53, 80, 0.2);
+}
+
+[data-design='4'] .ayah.is-selected .ayah__marker {
+  background: var(--accent);
+  color: var(--accent-ink);
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 3px var(--accent), inset 0 0 0 4px rgba(248, 244, 233, 0.45);
+}
+
+[data-design='4'] .ayah.is-reciting .ayah__text {
+  background: var(--accent-wash);
+  box-shadow: 0 0 0 6px var(--accent-wash);
+  border-radius: 4px;
+}
+
+/* a printed spread carries no buttons in the text */
+[data-design='4'] .ayah__tools {
+  display: none !important;
+}
+
+[data-design='4'] .ayah__tafsir {
+  display: none;
+}
+
+/* ---------- the desk under the spread ---------- */
+
+[data-design='4'] .rail {
+  grid-area: rail;
+  display: grid;
+  grid-template-columns: 320px minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+
+[data-design='4'] .player,
+[data-design='4'] .tafsir {
+  background: var(--surface);
+  border: 1px solid rgba(31, 53, 80, 0.14);
+  border-radius: 4px;
+  box-shadow: 0 20px 34px -32px rgba(30, 40, 55, 0.8);
+}
+
+[data-design='4'] .player__now-value {
+  font-family: var(--font-quran);
+  font-size: 26px;
+  font-weight: 400;
+}
+
+[data-design='4'] .round--main {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+[data-design='4'] .tafsir__text {
+  font-family: var(--font-naskh);
+  font-size: 15px;
+  line-height: 2.1;
+}
+
+[data-design='4'] .tafsir__actions {
+  display: flex;
+}
+
+[data-design='4'] .tafsir__actions .tool {
+  background: transparent;
+  border-color: rgba(31, 53, 80, 0.24);
+}
+
+[data-design='4'] .sources {
+  border-top-color: rgba(31, 53, 80, 0.16);
+}
+
+@media (max-width: 1024px) {
+  [data-design='4'] .ayat {
+    column-count: 1;
+    font-size: 22px;
+    line-height: 2.1;
+  }
+
+  [data-design='4'] .page {
+    padding: 30px 26px 34px;
+  }
+
+  [data-design='4'] .page::after {
+    display: none;
+  }
+
+  [data-design='4'] .rail {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 700px) {
+  [data-design='4'] .app {
+    padding: 18px 14px 40px;
+  }
+
+  [data-design='4'] .stage {
+    grid-template-areas: none;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+
+  [data-design='4'] .rail {
+    display: contents;
+  }
+
+  [data-design='4'] .page {
+    grid-area: auto;
+    order: 2;
+    padding: 26px 20px 30px;
+  }
+
+  [data-design='4'] .player {
+    grid-area: auto;
+    order: 1;
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    margin: 0 -14px;
+    padding: 12px 14px;
+    border-radius: 0;
+    border-inline: 0;
+    border-top: 0;
+  }
+
+  [data-design='4'] .player__now {
+    display: none;
+  }
+
+  [data-design='4'] .tafsir {
+    grid-area: auto;
+    order: 3;
+  }
+
+  [data-design='4'] .ayat {
+    font-size: 21px;
+    line-height: 2;
+    text-align: right;
+  }
+
+  [data-design='4'] .page__title {
+    font-size: 28px;
+  }
+}

@@ -1,0 +1,271 @@
+/* ============================================================
+   Direction 2 — آية آية للدراسة
+   Each ayah is its own card with its tools in reach and its tafsir
+   opening underneath it, beside a sticky study rail.
+   Posture: study. Read an ayah, open its tafsir, check a word, move on.
+   ============================================================ */
+
+[data-design='2'] {
+  --bg: #f3f3ee;
+  --page: #ffffff;
+  --surface: #ffffff;
+  --surface-2: #f6f7f3;
+  --ink: #14161a;
+  --muted: #6b7178;
+  --line: #e3e4dd;
+  --accent: #0d5c52;
+  --accent-ink: #ffffff;
+  --track: #e6e7e1;
+  --word-hover: #eaf3f1;
+  --word-picked: rgba(13, 92, 82, 0.16);
+  --accent-wash: rgba(13, 92, 82, 0.06);
+  --danger: #a33636;
+}
+
+[data-design='2'] .app {
+  max-width: 1080px;
+}
+
+[data-design='2'] .topbar {
+  padding-bottom: 14px;
+}
+
+[data-design='2'] .brand__name {
+  font-size: 16px;
+}
+
+[data-design='2'] .chip {
+  background: #fff;
+}
+
+[data-design='2'] .stage {
+  grid-template-columns: 344px minmax(0, 1fr);
+  grid-template-areas: 'rail page';
+  gap: 28px;
+  padding-top: 22px;
+}
+
+[data-design='2'] .page {
+  grid-area: page;
+  min-width: 0;
+}
+
+[data-design='2'] .page__head {
+  text-align: right;
+  padding: 4px 2px 18px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 16px;
+}
+
+[data-design='2'] .page__kicker {
+  letter-spacing: 0.2em;
+}
+
+[data-design='2'] .page__title {
+  font-size: 27px;
+  margin-top: 2px;
+}
+
+[data-design='2'] .page__rule {
+  display: none;
+}
+
+[data-design='2'] .page__basmala {
+  font-size: 17px;
+  margin-top: 6px;
+  color: var(--muted);
+}
+
+[data-design='2'] .ayat {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+[data-design='2'] .ayah {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px 14px;
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  transition: border-color var(--dur) var(--ease), box-shadow var(--dur) var(--ease);
+}
+
+[data-design='2'] .ayah:hover {
+  border-color: #cfd4cc;
+}
+
+[data-design='2'] .ayah.is-selected {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-wash);
+}
+
+[data-design='2'] .ayah.is-reciting {
+  border-color: var(--accent);
+}
+
+[data-design='2'] .ayah__line {
+  grid-column: 1;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+[data-design='2'] .ayah__text {
+  font-family: var(--font-naskh);
+  font-size: 19px;
+  line-height: 2.15;
+}
+
+[data-design='2'] .word {
+  padding: 0 2px;
+}
+
+[data-design='2'] .ayah__marker {
+  flex: 0 0 auto;
+  width: 26px;
+  height: 26px;
+  margin-top: 2px;
+  border-radius: 8px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  font-size: 11px;
+}
+
+[data-design='2'] .ayah.is-active .ayah__marker {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+
+[data-design='2'] .ayah__tools {
+  grid-column: 2;
+  grid-row: 1;
+  display: flex;
+  gap: 6px;
+  opacity: 0;
+  transition: opacity var(--dur) var(--ease);
+}
+
+[data-design='2'] .ayah:hover .ayah__tools,
+[data-design='2'] .ayah.is-selected .ayah__tools,
+[data-design='2'] .ayah:focus-within .ayah__tools {
+  opacity: 1;
+}
+
+[data-design='2'] .ayah__tafsir {
+  grid-column: 1 / -1;
+  margin-top: 4px;
+  border-inline-start-width: 3px;
+  font-family: var(--font-naskh);
+  font-size: 15px;
+  line-height: 2.05;
+}
+
+[data-design='2'] .rail {
+  grid-area: rail;
+  position: sticky;
+  top: 24px;
+}
+
+[data-design='2'] .player {
+  box-shadow: 0 18px 34px -30px rgba(20, 22, 26, 0.7);
+}
+
+[data-design='2'] .player__now-value {
+  font-size: 30px;
+}
+
+[data-design='2'] .tafsir {
+  display: none;
+}
+
+[data-design='2'] .words {
+  background: var(--surface);
+}
+
+[data-design='2'] .sources {
+  margin-top: 28px;
+}
+
+@media (max-width: 1024px) {
+  [data-design='2'] .stage {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'rail' 'page';
+  }
+
+  [data-design='2'] .rail {
+    position: static;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-items: start;
+    gap: 14px;
+  }
+}
+
+@media (max-width: 700px) {
+  [data-design='2'] .app {
+    padding: 18px 14px 40px;
+  }
+
+  /* phone posture: the player rides along at the top, the study cards stay
+     in the text, the word panel comes after the surah */
+  [data-design='2'] .stage {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: none;
+    gap: 16px;
+  }
+
+  [data-design='2'] .rail {
+    display: contents;
+  }
+
+  [data-design='2'] .page {
+    grid-area: auto;
+    order: 2;
+  }
+
+  [data-design='2'] .player {
+    grid-area: auto;
+    order: 1;
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    margin: 0 -14px;
+    padding: 12px 14px;
+    border-radius: 0;
+    border-inline: 0;
+    border-top: 0;
+    box-shadow: 0 16px 26px -24px rgba(20, 22, 26, 0.8);
+  }
+
+  [data-design='2'] .player__now {
+    display: none;
+  }
+
+  [data-design='2'] .words {
+    grid-area: auto;
+    order: 3;
+  }
+
+  [data-design='2'] .ayah {
+    padding: 14px;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  [data-design='2'] .ayah__text {
+    font-size: 18px;
+    line-height: 2.05;
+  }
+
+  [data-design='2'] .ayah__tools {
+    grid-column: 1;
+    grid-row: auto;
+    justify-content: flex-end;
+    opacity: 1;
+    margin-top: 2px;
+  }
+}
