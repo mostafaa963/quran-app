@@ -946,3 +946,257 @@ a {
   color: var(--muted);
   background: var(--surface-2);
 }
+
+/* ---------- the reader's own controls: tafsir and sound stay out of the way ---------- */
+
+.app {
+  padding-bottom: 158px;
+}
+
+.controls {
+  position: fixed;
+  inset-inline: 0;
+  bottom: 20px;
+  z-index: 30;
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  pointer-events: none;
+}
+
+.controls__btn {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  height: 46px;
+  padding: 0 22px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+  background: var(--surface);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 14px;
+  letter-spacing: 0.01em;
+  box-shadow: 0 20px 34px -24px rgba(20, 18, 14, 0.85);
+  cursor: pointer;
+  transition: background var(--dur) var(--ease), color var(--dur) var(--ease), border-color var(--dur) var(--ease);
+}
+
+.controls__btn:hover {
+  border-color: var(--accent);
+}
+
+.controls__btn.is-on {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+
+.controls__glyph {
+  font-size: 13px;
+  line-height: 1;
+  opacity: 0.85;
+}
+
+.sheet {
+  position: fixed;
+  inset-inline: 0;
+  bottom: 80px;
+  z-index: 29;
+  margin: 0 auto;
+  width: min(760px, calc(100vw - 24px));
+  max-height: 58vh;
+  overflow-y: auto;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--page);
+  box-shadow: 0 -30px 60px -42px rgba(20, 18, 14, 0.9);
+  animation: sheet-in 220ms var(--ease) both;
+}
+
+@keyframes sheet-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (max-width: 700px) {
+  .controls {
+    bottom: 14px;
+  }
+
+  .controls__btn {
+    height: 44px;
+    padding: 0 18px;
+    font-size: 13.5px;
+  }
+
+  .sheet {
+    bottom: 70px;
+    max-height: 62vh;
+    padding: 12px;
+  }
+}
+
+/* ---------- screen navigation, page turning ---------- */
+
+.nav {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+  background: var(--surface);
+}
+
+.nav__item {
+  padding: 7px 16px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--muted);
+  font-family: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  transition: background var(--dur) var(--ease), color var(--dur) var(--ease);
+}
+
+.nav__item:hover {
+  color: var(--ink);
+}
+
+.nav__item.is-on {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.panel {
+  margin-top: 18px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--page);
+}
+
+.search--panel {
+  max-width: none;
+  margin-bottom: 10px;
+}
+
+.panel .drawer__filter {
+  width: 100%;
+  max-width: 420px;
+}
+
+.panel .drawer__list {
+  max-height: 62vh;
+}
+
+.pager {
+  position: fixed;
+  inset-inline: 0;
+  bottom: 84px;
+  z-index: 28;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin: 0 auto;
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+  background: var(--surface);
+  box-shadow: 0 18px 34px -26px rgba(20, 18, 14, 0.85);
+}
+
+.pager__step {
+  width: 38px;
+  height: 34px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--ink);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.pager__step:hover {
+  background: var(--surface-2);
+}
+
+.pager__form {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pager__label,
+.pager__total {
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.pager__field {
+  width: 56px;
+  height: 34px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--page);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 13px;
+  text-align: center;
+}
+
+.pager__field:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.ayat__surah {
+  margin: 22px 0 10px;
+  text-align: center;
+  list-style: none;
+}
+
+.ayat__surah-name {
+  display: inline-block;
+  padding: 4px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+  font-family: var(--font-quran);
+  font-size: 16px;
+  color: var(--accent);
+}
+
+@media (max-width: 700px) {
+  .nav {
+    order: 2;
+  }
+
+  .nav__item {
+    padding: 6px 12px;
+    font-size: 12.5px;
+  }
+
+  .topbar__chips {
+    order: 3;
+    margin-inline-start: 0;
+  }
+
+  .pager {
+    bottom: 78px;
+  }
+}

@@ -17,12 +17,15 @@ export interface OfflineSurah {
   rev: 'makki' | 'madani';
   /** One entry per ayah, each a list of words. */
   ayahs: string[][];
+  /** The mushaf page of each ayah, parallel to ayahs. */
+  pages?: number[];
 }
 
 export interface MushafBundle {
   edition: string;
   counting: string;
   surahs: OfflineSurah[];
+  pageCount?: number;
 }
 
 export interface TafsirBundle {

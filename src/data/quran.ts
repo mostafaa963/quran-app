@@ -237,7 +237,57 @@ export async function fetchSurahList(): Promise<SurahEntry[]> {
     ayahCount: entry.ayahs.length,
     revelation: entry.rev,
     juzStart: 0,
+    firstPage: entry.pages?.[0] ?? 1,
   }));
+}
+
+export interface PageBlock {
+  surah: SurahEntry;
+  ayahs: Ayah[];
+}
+
+export interface PageView {
+  page: number;
+  blocks: PageBlock[];
+}
+
+export async function fetchPageCount(): Promise<number> {
+  const { mushaf } = await bundle();
+  return mushaf.pageCount ?? 604;
+}
+
+/** One mushaf page: the ayat printed on it, grouped by surah. */
+export async function fetchPage(page: number): Promise<PageView> {
+  const { mushaf } = await bundle();
+  const blocks: PageBlock[] = [];
+  for (const entry of mushaf.surahs) {
+    const pages = entry.pages;
+    if (pages === undefined) continue;
+    const start = pages.indexOf(page);
+    if (start === -1) continue;
+    let end = start;
+    while (end + 1 < pages.length && pages[end + 1] === page) end += 1;
+    const ayahs: Ayah[] = [];
+    for (let i = start; i <= end; i += 1) {
+      const words = entry.ayahs[i] ?? [];
+      ayahs.push({
+        number: i + 1,
+        words: words.map((uthmani, index): Word => ({ index: index + 1, uthmani, plain: uthmani, id: 0 })),
+      });
+    }
+    blocks.push({
+      surah: {
+        number: entry.n,
+        name: entry.name,
+        ayahCount: entry.ayahs.length,
+        revelation: entry.rev,
+        juzStart: 0,
+        firstPage: pages[0] ?? 1,
+      },
+      ayahs,
+    });
+  }
+  return { page, blocks };
 }
 
 interface IndexedHit extends SearchHit {
@@ -276,6 +326,7 @@ function loadQuranIndex(): Promise<IndexedHit[]> {
           surah: surah.n,
           surahName: surah.name,
           ayah: index + 1,
+          page: surah.pages?.[index] ?? 1,
           text,
           norm: normalizeArabic(text),
         });

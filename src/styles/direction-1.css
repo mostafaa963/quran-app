@@ -46,14 +46,17 @@
 }
 
 [data-design='1'] .stage {
-  grid-template-columns: minmax(0, 1fr) 312px;
-  grid-template-areas: 'page rail';
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: 'page';
   gap: 46px;
-  padding-top: 30px;
+  padding-top: 22px;
 }
 
 [data-design='1'] .page {
   grid-area: page;
+  width: 100%;
+  max-width: 900px;
+  margin-inline: auto;
   position: relative;
   padding: 44px 46px 52px;
   background: var(--page);

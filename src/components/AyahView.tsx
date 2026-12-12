@@ -3,6 +3,8 @@ import type { Ayah } from '../data/types';
 import { arabicNumber } from '../lib/timings';
 
 interface AyahViewProps {
+  /** Page mode renders more than one surah, so the anchor id needs a prefix. */
+  idPrefix?: string;
   ayah: Ayah;
   activeAyah: number;
   activeWord: number | null;
@@ -20,6 +22,7 @@ interface AyahViewProps {
  * accessible path to the same panel.
  */
 export function AyahView({
+  idPrefix = 'ayah-',
   ayah,
   activeAyah,
   activeWord,
@@ -36,7 +39,7 @@ export function AyahView({
 
   return (
     <li
-      id={`ayah-${ayah.number}`}
+      id={`${idPrefix}${ayah.number}`}
       className={`ayah${isActive ? ' is-active' : ''}${isSelected ? ' is-selected' : ''}${isReciting ? ' is-reciting' : ''}`}
       aria-current={isActive ? 'true' : undefined}
     >

@@ -72,6 +72,8 @@ export interface WordGloss {
 
 export interface SurahEntry {
   number: number;
+  /** The mushaf page the surah opens on. */
+  firstPage: number;
   /** As the catalogue publishes it, diacritics included. */
   name: string;
   ayahCount: number;
@@ -81,6 +83,7 @@ export interface SurahEntry {
 
 export interface SearchHit {
   surah: number;
+  page: number;
   surahName: string;
   ayah: number;
   /** The ayah exactly as the Uthmani edition publishes it. */
