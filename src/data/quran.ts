@@ -275,7 +275,10 @@ function loadQuranIndex(): Promise<IndexedHit[]> {
       for (const ayah of surah.ayahs) {
         hits.push({
           surah: surah.number,
-          surahName: surah.name.replace(/^سُورَةُ\s*/, '').replace(MARKS, ''),
+          surahName: surah.name
+            .replace(/^سُورَةُ\s*/, '')
+            .replace(MARKS, '')
+            .replace(/\u0671/g, '\u0627'),
           ayah: ayah.numberInSurah,
           text: ayah.text,
           norm: normalizeArabic(ayah.text),
