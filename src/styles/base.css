@@ -1237,3 +1237,26 @@ a {
     margin: 14px 14px 0;
   }
 }
+
+/* ---------- swipe: the page follows the finger ---------- */
+
+.page {
+  touch-action: pan-y;
+  will-change: transform;
+  transition: transform 220ms var(--ease), opacity 220ms var(--ease);
+}
+
+.page--drag {
+  transition: none;
+  cursor: grabbing;
+}
+
+.page--leaving {
+  transition: transform 190ms var(--ease), opacity 190ms var(--ease);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page {
+    transition: none;
+  }
+}

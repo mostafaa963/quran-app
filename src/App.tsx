@@ -93,6 +93,8 @@ export default function App() {
   const basmala = useBasmala();
   const surahList = useSurahList();
   const ayahRef = useRef<number>(0);
+  const dragRef = useRef<{ x: number; y: number; dx: number; active: boolean } | null>(null);
+  const [drag, setDrag] = useState<{ dx: number; leaving: number | null }>({ dx: 0, leaving: null });
 
   const [indexFilter, setIndexFilter] = useState('');
   const [query, setQuery] = useState('');
@@ -208,6 +210,46 @@ export default function App() {
 
   function turn(delta: number): void {
     setPage((current) => Math.min(pageCount, Math.max(1, current + delta)));
+  }
+
+  /* the page follows the finger, and lets go into the page it was pulled toward */
+  function onPointerDown(event: React.PointerEvent<HTMLElement>): void {
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
+    dragRef.current = { x: event.clientX, y: event.clientY, dx: 0, active: false };
+  }
+
+  function onPointerMove(event: React.PointerEvent<HTMLElement>): void {
+    const start = dragRef.current;
+    if (start === null || drag.leaving !== null) return;
+    const dx = event.clientX - start.x;
+    const dy = event.clientY - start.y;
+    if (!start.active) {
+      if (Math.abs(dx) < 12 || Math.abs(dx) < Math.abs(dy) * 1.4) return;
+      start.active = true;
+      event.currentTarget.setPointerCapture?.(event.pointerId);
+    }
+    start.dx = dx;
+    setDrag({ dx, leaving: null });
+  }
+
+  function endDrag(): void {
+    const start = dragRef.current;
+    dragRef.current = null;
+    if (start === null || !start.active) {
+      setDrag({ dx: 0, leaving: null });
+      return;
+    }
+    const dx = start.dx;
+    if (Math.abs(dx) > 64) {
+      const direction = dx > 0 ? 1 : -1;
+      setDrag({ dx, leaving: direction });
+      window.setTimeout(() => {
+        turn(direction);
+        setDrag({ dx: 0, leaving: null });
+      }, 190);
+    } else {
+      setDrag({ dx: 0, leaving: null });
+    }
   }
 
   function openSurah(surah: number): void {
@@ -405,7 +447,18 @@ export default function App() {
       )}
 
       <main className="stage">
-        <article className="page" aria-label="نص الصفحة">
+        <article
+          className={`page${drag.dx !== 0 ? ' page--drag' : ''}${drag.leaving !== null ? ' page--leaving' : ''}`}
+          aria-label="نص الصفحة"
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={endDrag}
+          onPointerCancel={endDrag}
+          style={{
+            transform: `translateX(${drag.leaving !== null ? drag.leaving * 105 : drag.dx}px)`,
+            opacity: drag.dx === 0 ? 1 : Math.max(0.35, 1 - Math.abs(drag.dx) / 520),
+          }}
+        >
           <header className="page__head">
             <p className="page__kicker">
               {blocks.length > 1 ? blocks.map((block) => block.surah.name).join(' · ') : 'سورة'}
