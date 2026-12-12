@@ -523,7 +523,7 @@ export default function App() {
             {searching
               ? 'جارٍ البحث…'
               : found === null
-                ? 'اكتب كلمتين على الأقل، البحث بيشتغل من غير نت.'
+                ? 'اكتب حرفين على الأقل، والبحث بيشتغل من غير نت.'
                 : found.total === 0
                   ? 'مفيش نتيجة مطابقة'
                   : `${arabicNumber(found.total)} آية فيها «${query.trim()}»`}
