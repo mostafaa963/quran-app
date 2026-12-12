@@ -26,12 +26,22 @@ function hijri(date: Date): string {
   }
 }
 
+function unit(n: number, one: string, two: string, few: string, many: string): string {
+  const digits = n.toLocaleString('ar-EG');
+  if (n === 1) return one;
+  if (n === 2) return two;
+  if (n >= 3 && n <= 10) return `${digits} ${few}`;
+  return `${digits} ${many}`;
+}
+
 function countdown(minutes: number): string {
   const h = Math.floor(minutes / 60);
   const m = minutes % 60;
-  const digits = (n: number): string => n.toLocaleString('ar-EG');
-  if (h === 0) return `بعد ${digits(m)} دقيقة`;
-  return `بعد ${digits(h)} ساعة و${digits(m)} دقيقة`;
+  const hours = unit(h, 'ساعة', 'ساعتين', 'ساعات', 'ساعة');
+  const mins = unit(m, 'دقيقة', 'دقيقتين', 'دقائق', 'دقيقة');
+  if (h === 0) return `بعد ${mins}`;
+  if (m === 0) return `بعد ${hours}`;
+  return `بعد ${hours} و${mins}`;
 }
 
 export function PrayerScreen() {

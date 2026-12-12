@@ -473,10 +473,12 @@ export default function App() {
           </button>
         </nav>
 
+        {nav === 'mushaf' && (
         <div className="topbar__chips">
           <span className="chip">{reader.surah?.meta.revelation === 'madani' ? 'مدنية' : 'مكية'}</span>
           <span className="chip">{arabicNumber(reader.surah?.meta.ayahCount ?? 30)} آية</span>
         </div>
+        )}
       </header>
 
       {nav === 'search' && (
