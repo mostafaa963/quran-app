@@ -29,8 +29,14 @@ type Turn = {
   target: number;
   view: PageView | null;
   offset: number;
+  angle: number;
   phase: 'follow' | 'settle' | 'back';
 };
+
+type TurnStyle = 'curl' | 'none';
+
+/** how far a page folds at the end of a turn */
+const CURL_MAX = 78;
 
 const DESIGN = resolveDesign();
 const PAGE_KEY = 'quran.page';
@@ -134,6 +140,7 @@ export default function App() {
   const [turn, setTurn] = useState<Turn | null>(null);
   const [animateIn, setAnimateIn] = useState(false);
   const [fontEpoch, setFontEpoch] = useState(0);
+  const [turnStyle, setTurnStyle] = useState<TurnStyle>(() => load<TurnStyle>('quran.turn', 'curl'));
 
     const [query, setQuery] = useState('');
   const [searching, setSearching] = useState(false);
@@ -145,6 +152,10 @@ export default function App() {
   useEffect(() => {
     document.documentElement.dataset['design'] = String(DESIGN);
   }, []);
+
+  useEffect(() => {
+    save('quran.turn', turnStyle);
+  }, [turnStyle]);
 
   // the Quran face decides how much text fits a page, so every measurement it changes is thrown away
   useEffect(() => {
@@ -375,11 +386,11 @@ export default function App() {
     const cached = viewCache.current.get(target) ?? null;
     setShowTafsir(false);
     setShowPlayer(false);
-    if (cached === null) {
+    if (cached === null || turnStyle === 'none') {
       commit(target);
       return;
     }
-    setTurn({ dir, target, view: cached, offset: dir * pageWidth(), phase: 'settle' });
+    setTurn({ dir, target, view: cached, offset: dir * pageWidth(), angle: CURL_MAX, phase: 'settle' });
     window.setTimeout(() => commit(target), 240);
   }
 
@@ -412,8 +423,9 @@ export default function App() {
     }
     start.dx = dx;
     const dir: 1 | -1 = dx > 0 ? 1 : -1;
+    const angle = Math.min(CURL_MAX, (Math.abs(dx) / pageWidth()) * CURL_MAX * 1.4);
     if (turn !== null && turn.dir === dir && turn.target === page + dir) {
-      setTurn({ ...turn, offset: dx, phase: 'follow' });
+      setTurn({ ...turn, offset: dx, angle, phase: 'follow' });
       return;
     }
     const next = preview(dir);
@@ -422,6 +434,7 @@ export default function App() {
       target: next?.target ?? page,
       view: next?.view ?? null,
       offset: dx,
+      angle,
       phase: 'follow',
     });
   }
@@ -439,14 +452,14 @@ export default function App() {
     const moved = turn.target !== page;
     if (moved && Math.abs(dx) > 64) {
       const target = turn.target;
-      if (turn.view === null) {
+      if (turn.view === null || turnStyle === 'none') {
         commit(target);
         return;
       }
-      setTurn({ ...turn, offset: turn.dir * pageWidth(), phase: 'settle' });
+      setTurn({ ...turn, offset: turn.dir * pageWidth(), angle: CURL_MAX, phase: 'settle' });
       window.setTimeout(() => commit(target), 240);
     } else {
-      setTurn({ ...turn, offset: 0, phase: 'back' });
+      setTurn({ ...turn, offset: 0, angle: 0, phase: 'back' });
       window.setTimeout(() => setTurn(null), 230);
     }
   }
@@ -713,40 +726,48 @@ export default function App() {
         </header>
 
         <main className="rtext" ref={textRef}>
-          {turn !== null && turn.view !== null && (
-            <div
-              className="rtext__layer"
-              ref={incomingRef}
-              aria-hidden="true"
-              style={{
-                transform: `translateX(calc(${turn.offset}px - ${turn.dir * 100}%))`,
-                transition:
-                  turn.phase === 'follow' ? 'none' : 'transform 240ms cubic-bezier(.22,.61,.36,1)',
-              }}
-            >
+          {turn !== null && turn.view !== null && turnStyle === 'curl' && (
+            <div className="rtext__layer" ref={incomingRef} aria-hidden="true">
               <article className="page">{renderBody(turn.view, 'ghost-', false)}</article>
             </div>
           )}
           <article
-            className={`page${turn !== null && turn.phase === 'follow' ? ' page--drag' : ''}${animateIn ? ' page--enter' : ''}`}
+            className={`page${turn !== null && turn.phase === 'follow' ? ' page--drag' : ''}${turn !== null && turnStyle === 'curl' ? ' page--curl' : ''}${animateIn ? ' page--enter' : ''}`}
             aria-label="نص الصفحة"
             onPointerDown={onPointerDown}
             onPointerMove={onPointerMove}
             onPointerUp={endDrag}
             onPointerCancel={endDrag}
             style={
-              turn === null
+              turn === null || turnStyle !== 'curl'
                 ? undefined
                 : {
-                    transform: `translateX(${turn.offset}px)`,
-                    opacity: 1 - Math.min(0.45, Math.abs(turn.offset) / 1400),
+                    transform: `rotateY(${-turn.dir * turn.angle}deg)`,
+                    transformOrigin: turn.dir === 1 ? 'right center' : 'left center',
+                    opacity: 1,
                     transition:
-                      turn.phase === 'follow' ? 'none' : 'transform 240ms cubic-bezier(.22,.61,.36,1), opacity 240ms linear',
+                      turn.phase === 'follow'
+                        ? 'none'
+                        : 'transform 240ms cubic-bezier(.2,.7,.3,1)',
                   }
             }
           >
             {view === null && <p className="page__loading">جارٍ تحضير الصفحة…</p>}
             {view !== null && renderBody(view, 'ayah-', true)}
+            {turn !== null && turnStyle === 'curl' && (
+              <span
+                className="page__shade"
+                aria-hidden="true"
+                style={{
+                  opacity: turn.angle / CURL_MAX,
+                  background:
+                    turn.dir === 1
+                      ? 'linear-gradient(to left, rgba(56, 42, 18, 0.34), rgba(56, 42, 18, 0.06) 42%, transparent 72%)'
+                      : 'linear-gradient(to right, rgba(56, 42, 18, 0.34), rgba(56, 42, 18, 0.06) 42%, transparent 72%)',
+                  transition: turn.phase === 'follow' ? 'none' : 'opacity 240ms linear',
+                }}
+              />
+            )}
           </article>
         </main>
 
@@ -959,6 +980,8 @@ export default function App() {
           tajweedSource={tajweedSource}
           onShare={() => void share()}
           shareNote={shareNote}
+          turnStyle={turnStyle}
+          onTurnStyle={setTurnStyle}
         />
       )}
 

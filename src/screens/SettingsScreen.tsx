@@ -15,6 +15,8 @@ interface SettingsScreenProps {
   tajweedSource: string;
   onShare: () => void;
   shareNote: string;
+  turnStyle: 'curl' | 'none';
+  onTurnStyle: (style: 'curl' | 'none') => void;
 }
 
 function Toggle({ on, onChange, label }: { on: boolean; onChange: (on: boolean) => void; label: string }) {
@@ -91,6 +93,27 @@ export function SettingsScreen(props: SettingsScreenProps) {
             onMinus={() => props.onScale(Math.max(0.8, Math.round((scale - 0.1) * 10) / 10))}
             onPlus={() => props.onScale(Math.min(1.5, Math.round((scale + 0.1) * 10) / 10))}
           />
+        </div>
+        <div className="set__row">
+          <span className="set__name">حركة تقليب الصفحة</span>
+          <div className="choice" role="group" aria-label="حركة تقليب الصفحة">
+            <button
+              type="button"
+              className={`choice__item${props.turnStyle === 'curl' ? ' is-on' : ''}`}
+              aria-pressed={props.turnStyle === 'curl'}
+              onClick={() => props.onTurnStyle('curl')}
+            >
+              تقليب ورقي
+            </button>
+            <button
+              type="button"
+              className={`choice__item${props.turnStyle === 'none' ? ' is-on' : ''}`}
+              aria-pressed={props.turnStyle === 'none'}
+              onClick={() => props.onTurnStyle('none')}
+            >
+              بدون حركة
+            </button>
+          </div>
         </div>
         <div className="set__row">
           <span className="set__name">سرعة القراءة</span>

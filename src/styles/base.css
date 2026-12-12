@@ -1250,6 +1250,34 @@ a {
   will-change: transform;
 }
 
+/* the page folds away from its spine, and the fold carries its own shadow */
+.page__shade {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: 4px;
+}
+
+.choice {
+  display: inline-flex;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--surface-2);
+}
+
+.choice__item {
+  padding: 5px 12px;
+  font-size: 12px;
+  color: var(--muted);
+  background: none;
+}
+
+.choice__item.is-on {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
 @keyframes page-in {
   from {
     transform: translateX(-16px);
@@ -1997,6 +2025,8 @@ html.is-reading body {
 
 .rtext {
   position: relative;
+  perspective: 1600px;
+  perspective-origin: 50% 45%;
   flex: 1;
   min-height: 0;
   overflow-y: auto;
@@ -2140,6 +2170,14 @@ html.is-reading body {
 [data-design='1'] .reading .page::before {
   display: none;
 }
+
+/* a folding page has to be opaque, or the page underneath reads through it */
+[data-design='1'] .reading .page--curl {
+  background: var(--page);
+  box-shadow: -22px 0 34px -26px rgba(56, 42, 18, 0.55);
+  border-radius: 3px;
+}
+
 
 [data-design='1'] .reading .page--drag,
 [data-design='1'] .reading .page--leaving {
