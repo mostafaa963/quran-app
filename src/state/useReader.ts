@@ -73,7 +73,7 @@ function write(key: string, value: string | number): void {
   }
 }
 
-export function useReader(surahNumber: number): Reader {
+export function useReader(surahNumber: number, reciterCode = ''): Reader {
   const [status, setStatus] = useState<LoadStatus>('loading');
   const [error, setError] = useState<string | null>(null);
   const [surah, setSurah] = useState<SurahText | null>(null);
@@ -138,7 +138,7 @@ export function useReader(surahNumber: number): Reader {
     Promise.all([
       fetchRecitation(surahNumber),
       fetchAyahTimings(surahNumber),
-      fetchWordTimings(surahNumber),
+      fetchWordTimings(surahNumber).catch((): WordTiming[] => []),
     ])
       .then(([audio, ayahs, words]) => {
         if (cancelled) return;
@@ -154,7 +154,7 @@ export function useReader(surahNumber: number): Reader {
     return () => {
       cancelled = true;
     };
-  }, [surahNumber]);
+  }, [surahNumber, reciterCode]);
 
   // ---- tafsir for the chosen edition ---------------------------------------
   useEffect(() => {

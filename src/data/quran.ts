@@ -1,3 +1,4 @@
+import recitersRaw from './reciters.json';
 import type {
   Ayah,
   AyahTiming,
@@ -26,12 +27,46 @@ import type {
 const MP3 = 'https://api.mp3quran.net/v4';
 const AQ = 'https://api.alquran.cloud/v1';
 
-export const RECITER = {
-  code: 'yasser-dosari',
-  riwayah: 'r1',
-  name: 'ياسر الدوسري',
-  style: 'مرتل',
-} as const;
+export interface ReciterOption {
+  code: string;
+  riwayah: string;
+  name: string;
+  style: string;
+}
+
+/** Reciters whose full recitation and ayah timings the catalogue publishes (Hafs an Asim). */
+export const RECITERS = recitersRaw as unknown as ReciterOption[];
+
+const RECITER_KEY = 'quran.reciter';
+
+function initialReciter(): ReciterOption {
+  try {
+    const stored = window.localStorage.getItem(RECITER_KEY);
+    const hit = RECITERS.find((item) => item.code === stored);
+    if (hit !== undefined) return hit;
+  } catch {
+    // storage blocked
+  }
+  return RECITERS[0] as ReciterOption;
+}
+
+/** The reciter in use. Replaced through setReciter so every request follows the choice. */
+export const RECITER: ReciterOption = { ...initialReciter() };
+
+export function setReciter(code: string): void {
+  const hit = RECITERS.find((item) => item.code === code);
+  if (hit === undefined) return;
+  Object.assign(RECITER, hit);
+  try {
+    window.localStorage.setItem(RECITER_KEY, code);
+  } catch {
+    // storage blocked
+  }
+}
+
+export function styleLabel(style: string): string {
+  return style === 'mujawwad' ? 'مجوّد' : 'مرتل';
+}
 
 export const TAFSIR_EDITIONS: TafsirEdition[] = [
   { id: 'ar.muyassar', label: 'الميسر' },
@@ -366,4 +401,9 @@ export async function fetchTajweedSource(): Promise<string> {
 export async function fetchJuzStarts(): Promise<{ juz: number; surah: number; ayah: number; page: number }[]> {
   const { tajweed } = await bundle();
   return tajweed.juzStarts;
+}
+
+export async function fetchPageJuz(): Promise<number[]> {
+  const { tajweed } = await bundle();
+  return tajweed.pageJuz;
 }

@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { RECITER } from '../data/quran';
+import { RECITER, styleLabel } from '../data/quran';
 import { arabicNumber, formatClock, progressOf } from '../lib/timings';
 import { Icon } from './Icon';
 
@@ -51,7 +51,7 @@ export function Player({
     <section className="player" aria-label="المشغّل">
       <div className="player__head">
         <span className="player__reciter">{RECITER.name}</span>
-        <span className="player__style">{RECITER.style}</span>
+        <span className="player__style">{styleLabel(RECITER.style)}</span>
       </div>
 
       <div className="player__now">

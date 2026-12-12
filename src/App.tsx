@@ -4,6 +4,10 @@ import { Player } from './components/Player';
 import { TafsirCard } from './components/TafsirCard';
 import { PageStrip } from './components/PageStrip';
 import { LEGEND } from './lib/tajweed';
+import { IndexScreen } from './screens/IndexScreen';
+import { BookmarksScreen } from './screens/BookmarksScreen';
+import { SettingsScreen } from './screens/SettingsScreen';
+import { KEYS, load, save, type Bookmark, type LastRead } from './lib/store';
 import {
   fetchPage,
   fetchPageCount,
@@ -11,6 +15,8 @@ import {
   fetchSurahText,
   fetchTajweedSource,
   searchQuran,
+  RECITER,
+  setReciter,
   type PageView,
   type SearchResult,
 } from './data/quran';
@@ -21,24 +27,6 @@ import { useReader } from './state/useReader';
 const DESIGN = resolveDesign();
 const PAGE_KEY = 'quran.page';
 const TAJWEED_KEY = 'quran.tajweed';
-const BOOKMARKS_KEY = 'quran.bookmarks';
-
-export interface Bookmark {
-  page: number;
-  surah: string;
-  juz: number;
-  at: number;
-}
-
-function readBookmarks(): Bookmark[] {
-  try {
-    const raw = window.localStorage.getItem(BOOKMARKS_KEY);
-    const parsed: unknown = raw === null ? [] : JSON.parse(raw);
-    return Array.isArray(parsed) ? (parsed as Bookmark[]) : [];
-  } catch {
-    return [];
-  }
-}
 
 function resolveDesign(): 1 | 2 | 3 | 4 | 5 {
   try {
@@ -108,7 +96,7 @@ export default function App() {
   const [pageCount, setPageCount] = useState(604);
   const [view, setView] = useState<PageView | null>(null);
   const [audioSurah, setAudioSurah] = useState(67);
-  const [nav, setNav] = useState<'mushaf' | 'index' | 'search'>('mushaf');
+  const [nav, setNav] = useState<'mushaf' | 'index' | 'bookmarks' | 'search' | 'settings'>('mushaf');
   const [tajweedOn, setTajweedOn] = useState<boolean>(() => {
     try {
       return window.localStorage.getItem(TAJWEED_KEY) !== 'off';
@@ -117,17 +105,23 @@ export default function App() {
     }
   });
   const [tajweedSource, setTajweedSource] = useState('');
-  const [bookmarks, setBookmarks] = useState<Bookmark[]>(readBookmarks);
+  const [bookmarks, setBookmarks] = useState<Bookmark[]>(() => load<Bookmark[]>(KEYS.bookmarks, []));
+  const [last, setLast] = useState<LastRead | null>(() => load<LastRead | null>(KEYS.last, null));
+  const [recent, setRecent] = useState<string[]>(() => load<string[]>(KEYS.recent, []));
+  const [reciterCode, setReciterCode] = useState(RECITER.code);
+  const [scale, setScale] = useState<number>(() => load<number>(KEYS.scale, 1));
+  const [helpOn, setHelpOn] = useState<boolean>(() => load<string>(KEYS.helpSeen, 'on') !== 'off');
+  const [helpOpen, setHelpOpen] = useState(true);
+  const [shareNote, setShareNote] = useState('');
 
-  const reader = useReader(audioSurah);
+  const reader = useReader(audioSurah, reciterCode);
   const basmala = useBasmala();
   const surahList = useSurahList();
   const ayahRef = useRef<number>(0);
   const dragRef = useRef<{ x: number; y: number; dx: number; active: boolean } | null>(null);
   const [drag, setDrag] = useState<{ dx: number; leaving: number | null }>({ dx: 0, leaving: null });
 
-  const [indexFilter, setIndexFilter] = useState('');
-  const [query, setQuery] = useState('');
+    const [query, setQuery] = useState('');
   const [searching, setSearching] = useState(false);
   const [found, setFound] = useState<SearchResult | null>(null);
   const [jump, setJump] = useState<{ page: number; surah: number; ayah: number } | null>(null);
@@ -152,7 +146,7 @@ export default function App() {
 
   useEffect(() => {
     try {
-      window.localStorage.setItem(BOOKMARKS_KEY, JSON.stringify(bookmarks));
+      window.localStorage.setItem(KEYS.bookmarks, JSON.stringify(bookmarks));
     } catch {
       // storage blocked
     }
@@ -188,6 +182,19 @@ export default function App() {
       // storage blocked
     }
   }, [page]);
+
+  useEffect(() => {
+    document.documentElement.style.setProperty('--read-scale', String(scale));
+    save(KEYS.scale, scale);
+  }, [scale]);
+
+  // where he stopped: the page, and enough to show it in the index
+  useEffect(() => {
+    if (view === null || view.page !== page || view.blocks.length === 0) return;
+    const next: LastRead = { page, surah: view.blocks[0]?.surah.name ?? '', juz: view.juz, at: Date.now() };
+    setLast(next);
+    save(KEYS.last, next);
+  }, [view, page]);
 
   // follow the recitation, but only when the ayah actually changes
   useEffect(() => {
@@ -316,6 +323,7 @@ export default function App() {
   }
 
   function openHit(surah: number, ayah: number, targetPage: number): void {
+    remember(query);
     setNav('mushaf');
     setQuery('');
     setFound(null);
@@ -326,6 +334,35 @@ export default function App() {
     } else {
       setPage(targetPage);
       setJump({ page: targetPage, surah, ayah });
+    }
+  }
+
+  function openPage(target: number): void {
+    setNav('mushaf');
+    setPage(target);
+  }
+
+  function remember(term: string): void {
+    const clean = term.trim();
+    if (clean.length < 2) return;
+    setRecent((current) => {
+      const next = [clean, ...current.filter((item) => item !== clean)].slice(0, 8);
+      save(KEYS.recent, next);
+      return next;
+    });
+  }
+
+  async function share(): Promise<void> {
+    const url = 'https://mostafaa963.github.io/quran-app/';
+    try {
+      if (typeof navigator.share === 'function') {
+        await navigator.share({ title: 'المصحف', url });
+        return;
+      }
+      await navigator.clipboard.writeText(url);
+      setShareNote('اتنسخ رابط التطبيق.');
+    } catch {
+      setShareNote(url);
     }
   }
 
@@ -342,13 +379,6 @@ export default function App() {
     });
   }
 
-  const filteredList = useMemo(() => {
-    const needle = indexFilter.trim();
-    if (needle === '') return surahList;
-    return surahList.filter(
-      (entry) => entry.name.includes(needle) || String(entry.number) === needle,
-    );
-  }, [indexFilter, surahList]);
 
   const playerNode = (
     <Player
@@ -410,11 +440,27 @@ export default function App() {
           </button>
           <button
             type="button"
+            className={`nav__item${nav === 'bookmarks' ? ' is-on' : ''}`}
+            aria-current={nav === 'bookmarks' ? 'page' : undefined}
+            onClick={() => setNav('bookmarks')}
+          >
+            المرجعيات
+          </button>
+          <button
+            type="button"
             className={`nav__item${nav === 'search' ? ' is-on' : ''}`}
             aria-current={nav === 'search' ? 'page' : undefined}
             onClick={() => setNav('search')}
           >
             البحث
+          </button>
+          <button
+            type="button"
+            className={`nav__item${nav === 'settings' ? ' is-on' : ''}`}
+            aria-current={nav === 'settings' ? 'page' : undefined}
+            onClick={() => setNav('settings')}
+          >
+            الإعدادات
           </button>
         </nav>
 
@@ -426,7 +472,13 @@ export default function App() {
 
       {nav === 'search' && (
         <section className="panel" aria-label="البحث في الآيات">
-          <div className="search search--panel">
+          <form
+            className="search search--panel"
+            onSubmit={(event) => {
+              event.preventDefault();
+              remember(query);
+            }}
+          >
             <span className="search__icon" aria-hidden="true">⌕</span>
             <input
               className="search__field"
@@ -437,7 +489,27 @@ export default function App() {
               placeholder="ابحث في الآيات…"
               aria-label="بحث في آيات القرآن"
             />
-          </div>
+          </form>
+          {query.trim().length < 2 && recent.length > 0 && (
+            <div className="recents">
+              <p className="group">عمليات البحث الأخيرة</p>
+              {recent.map((term) => (
+                <button key={term} type="button" className="recents__item" onClick={() => setQuery(term)}>
+                  {term}
+                </button>
+              ))}
+              <button
+                type="button"
+                className="recents__clear"
+                onClick={() => {
+                  setRecent([]);
+                  save(KEYS.recent, []);
+                }}
+              >
+                مسح السجل
+              </button>
+            </div>
+          )}
           <p className="results__count">
             {searching
               ? 'جارٍ البحث…'
@@ -474,36 +546,56 @@ export default function App() {
       )}
 
       {nav === 'index' && (
-        <section className="panel" aria-label="فهرس السور">
-          <input
-            className="drawer__filter"
-            type="search"
-            value={indexFilter}
-            onChange={(event) => setIndexFilter(event.target.value)}
-            placeholder="اسم السورة أو رقمها"
-            aria-label="تصفية السور"
-          />
-          <ol className="drawer__list">
-            {filteredList.map((entry) => (
-              <li key={entry.number}>
-                <button
-                  type="button"
-                  className={`drawer__surah${entry.number === audioSurah ? ' is-current' : ''}`}
-                  onClick={() => openSurah(entry.number)}
-                >
-                  <span className="drawer__num">{arabicNumber(entry.number)}</span>
-                  <span className="drawer__name">{entry.name}</span>
-                  <span className="drawer__meta">
-                    {entry.revelation === 'makki' ? 'مكية' : 'مدنية'} · {arabicNumber(entry.ayahCount)} آية
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ol>
-        </section>
+        <IndexScreen
+          surahs={surahList}
+          current={audioSurah}
+          last={last}
+          onSurah={openSurah}
+          onPage={openPage}
+        />
+      )}
+
+      {nav === 'bookmarks' && (
+        <BookmarksScreen
+          items={bookmarks}
+          onOpen={openPage}
+          onRemove={(target) => setBookmarks((current) => current.filter((item) => item.page !== target))}
+        />
+      )}
+
+      {nav === 'settings' && (
+        <SettingsScreen
+          reciter={reciterCode}
+          onReciter={(code) => {
+            setReciter(code);
+            setReciterCode(code);
+          }}
+          edition={reader.editionId}
+          onEdition={reader.setEdition}
+          rate={reader.rate}
+          onRate={reader.setRate}
+          scale={scale}
+          onScale={setScale}
+          tajweedOn={tajweedOn}
+          onTajweed={setTajweedOn}
+          helpOn={helpOn}
+          onHelp={(on) => {
+            setHelpOn(on);
+            save(KEYS.helpSeen, on ? 'on' : 'off');
+          }}
+          onShare={() => void share()}
+          shareNote={shareNote}
+        />
       )}
 
       <main className="stage">
+        {helpOn && helpOpen && (
+          <div className="helpcard" role="note">
+            اسحب الصفحة يمين أو شمال لتقليب الصفحات. اضغط على أي آية يظهر التفسير، وزرار «تجويد» يشغّل الألوان ويطفّيها.
+            <br />
+            <button type="button" onClick={() => setHelpOpen(false)}>تمام</button>
+          </div>
+        )}
         <div className="readbar">
           <p className="readbar__where">
             <span className="readbar__surah">سورة {blocks[0]?.surah.name ?? ''}</span>
