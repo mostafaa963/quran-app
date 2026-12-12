@@ -10,6 +10,8 @@ export interface Word {
 export interface Ayah {
   number: number;
   words: Word[];
+  /** The same ayah in the tajweed edition, rule marks included. */
+  tajweed?: string;
 }
 
 export interface SurahMeta {

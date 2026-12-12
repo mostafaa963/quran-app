@@ -10,6 +10,7 @@
  */
 import mushafRaw from './mushaf.json';
 import tafsirRaw from './tafsir-muyassar.json';
+import tajweedRaw from './tajweed.json';
 
 export interface OfflineSurah {
   n: number;
@@ -35,3 +36,15 @@ export interface TafsirBundle {
 
 export const mushaf = mushafRaw as unknown as MushafBundle;
 export const tafsir = tafsirRaw as unknown as TafsirBundle;
+
+export interface TajweedBundle {
+  sourceName: string;
+  identifier: string;
+  /** Each ayah as the tajweed edition publishes it, rule marks included. */
+  bySurah: Record<string, string[]>;
+  /** The juz each mushaf page belongs to, page 1 first. */
+  pageJuz: number[];
+  juzStarts: { juz: number; surah: number; ayah: number; page: number }[];
+}
+
+export const tajweed = tajweedRaw as unknown as TajweedBundle;

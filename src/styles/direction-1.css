@@ -47,8 +47,8 @@
 
 [data-design='1'] .stage {
   grid-template-columns: minmax(0, 1fr);
-  grid-template-areas: 'page';
-  gap: 46px;
+  grid-template-areas: 'bar' 'page' 'legend';
+  gap: 14px;
   padding-top: 22px;
 }
 
@@ -332,4 +332,11 @@
     height: 22px;
     font-size: 8.5px;
   }
+}
+
+[data-design='1'] .readbar { grid-area: bar; }
+[data-design='1'] .legend { grid-area: legend; }
+@media (max-width: 1024px) {
+  [data-design='1'] .readbar,
+  [data-design='1'] .legend { grid-area: auto; }
 }

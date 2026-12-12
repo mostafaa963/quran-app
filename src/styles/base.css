@@ -1304,3 +1304,201 @@ a {
     margin-top: 10px;
   }
 }
+
+/* ---------- reading bar, tajweed colours, page strip ---------- */
+
+.readbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  max-width: 900px;
+  margin: 0 auto 12px;
+}
+
+.readbar__where {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  font-family: var(--font-display);
+}
+
+.readbar__surah {
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.readbar__juz {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.readbar__actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.readbar__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 40px;
+  height: 40px;
+  padding: 0 8px;
+  border-radius: var(--r-pill);
+  color: var(--ink);
+}
+
+.readbar__btn:hover {
+  background: var(--surface-2);
+}
+
+.readbar__btn.is-on {
+  color: var(--accent);
+}
+
+.readbar__btn--text {
+  font-size: 13px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+}
+
+.readbar__btn--text.is-on {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+
+:root {
+  --tj-madd: #b4501b;
+  --tj-ghunna: #2f7a4b;
+  --tj-ikhfa: #1f6f8a;
+  --tj-idgham: #6b7a1f;
+  --tj-qalqala: #a8322d;
+  --tj-silent: #a79b84;
+}
+
+.tj--madd { color: var(--tj-madd); }
+.tj--ghunna { color: var(--tj-ghunna); }
+.tj--ikhfa { color: var(--tj-ikhfa); }
+.tj--idgham { color: var(--tj-idgham); }
+.tj--qalqala { color: var(--tj-qalqala); }
+.tj--silent { color: var(--tj-silent); }
+
+.legend {
+  width: 100%;
+  max-width: 900px;
+  margin: 14px auto 0;
+  text-align: center;
+}
+
+.legend__list {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px 16px;
+  padding: 0;
+  list-style: none;
+}
+
+.legend__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.legend__dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.legend__source {
+  margin-top: 8px;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.strip {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  max-width: 900px;
+  margin: 24px auto 0;
+  padding: 0 4px;
+}
+
+.strip__play {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.strip__track {
+  position: relative;
+  flex: 1;
+  height: 44px;
+}
+
+.strip__dots {
+  position: absolute;
+  inset-inline: 0;
+  top: 50%;
+  height: 0;
+  border-top: 3px dotted var(--muted);
+  opacity: 0.55;
+  transform: translateY(-50%);
+}
+
+.strip__chip {
+  position: absolute;
+  top: 50%;
+  min-width: 52px;
+  padding: 4px 10px;
+  border-radius: var(--r-xs);
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 13px;
+  font-weight: 600;
+  text-align: center;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.strip__range {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.strip__range:focus-visible + * {
+  outline: 2px solid var(--accent);
+}
+
+.word--tajweed {
+  cursor: pointer;
+}
+
+.ayah.is-reciting .word--tajweed {
+  background: var(--word-picked);
+  border-radius: 6px;
+}
+
+.readbar { order: 0; }
+.legend { order: 4; }
+.strip { order: 5; }

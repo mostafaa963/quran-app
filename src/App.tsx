@@ -2,11 +2,14 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { AyahView } from './components/AyahView';
 import { Player } from './components/Player';
 import { TafsirCard } from './components/TafsirCard';
+import { PageStrip } from './components/PageStrip';
+import { LEGEND } from './lib/tajweed';
 import {
   fetchPage,
   fetchPageCount,
   fetchSurahList,
   fetchSurahText,
+  fetchTajweedSource,
   searchQuran,
   type PageView,
   type SearchResult,
@@ -17,6 +20,25 @@ import { useReader } from './state/useReader';
 
 const DESIGN = resolveDesign();
 const PAGE_KEY = 'quran.page';
+const TAJWEED_KEY = 'quran.tajweed';
+const BOOKMARKS_KEY = 'quran.bookmarks';
+
+export interface Bookmark {
+  page: number;
+  surah: string;
+  juz: number;
+  at: number;
+}
+
+function readBookmarks(): Bookmark[] {
+  try {
+    const raw = window.localStorage.getItem(BOOKMARKS_KEY);
+    const parsed: unknown = raw === null ? [] : JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as Bookmark[]) : [];
+  } catch {
+    return [];
+  }
+}
 
 function resolveDesign(): 1 | 2 | 3 | 4 | 5 {
   try {
@@ -87,7 +109,15 @@ export default function App() {
   const [view, setView] = useState<PageView | null>(null);
   const [audioSurah, setAudioSurah] = useState(67);
   const [nav, setNav] = useState<'mushaf' | 'index' | 'search'>('mushaf');
-  const [pageField, setPageField] = useState('');
+  const [tajweedOn, setTajweedOn] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem(TAJWEED_KEY) !== 'off';
+    } catch {
+      return true;
+    }
+  });
+  const [tajweedSource, setTajweedSource] = useState('');
+  const [bookmarks, setBookmarks] = useState<Bookmark[]>(readBookmarks);
 
   const reader = useReader(audioSurah);
   const basmala = useBasmala();
@@ -109,6 +139,26 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    fetchTajweedSource().then(setTajweedSource).catch(() => setTajweedSource(''));
+  }, []);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(TAJWEED_KEY, tajweedOn ? 'on' : 'off');
+    } catch {
+      // storage blocked
+    }
+  }, [tajweedOn]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(BOOKMARKS_KEY, JSON.stringify(bookmarks));
+    } catch {
+      // storage blocked
+    }
+  }, [bookmarks]);
+
+  useEffect(() => {
     fetchPageCount().then(setPageCount).catch(() => setPageCount(604));
   }, []);
 
@@ -124,7 +174,7 @@ export default function App() {
         window.scrollTo({ top: 0 });
       })
       .catch(() => {
-        if (!cancelled) setView({ page, blocks: [] });
+        if (!cancelled) setView({ page, blocks: [], juz: 1 });
       });
     return () => {
       cancelled = true;
@@ -257,7 +307,6 @@ export default function App() {
 
   function openSurah(surah: number): void {
     setNav('mushaf');
-    setPageField('');
     // the index knows the page of the surah's first ayah
     const entry = surahList.find((item) => item.number === surah);
     const target = entry?.firstPage ?? 1;
@@ -280,13 +329,17 @@ export default function App() {
     }
   }
 
-  function goToPage(): void {
-    const latin = pageField.replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x0660));
-    const parsed = Number(latin.replace(/[^\d]/g, ''));
-    if (Number.isFinite(parsed) && parsed >= 1 && parsed <= pageCount) {
-      setPage(parsed);
-      setPageField('');
-    }
+  const isBookmarked = bookmarks.some((item) => item.page === page);
+
+  function toggleBookmark(): void {
+    setBookmarks((current) => {
+      if (current.some((item) => item.page === page)) return current.filter((item) => item.page !== page);
+      const first = view?.blocks[0];
+      return [
+        { page, surah: first?.surah.name ?? '', juz: view?.juz ?? 1, at: Date.now() },
+        ...current,
+      ];
+    });
   }
 
   const filteredList = useMemo(() => {
@@ -328,6 +381,7 @@ export default function App() {
   );
 
   const blocks = view?.blocks ?? [];
+  const startsSurah = page === 1 || blocks[0]?.ayahs[0]?.number === 1;
 
   return (
     <div className={`app${nav === 'mushaf' ? '' : ' app--screen'}`}>
@@ -450,6 +504,46 @@ export default function App() {
       )}
 
       <main className="stage">
+        <div className="readbar">
+          <p className="readbar__where">
+            <span className="readbar__surah">سورة {blocks[0]?.surah.name ?? ''}</span>
+            <span className="readbar__juz">الجزء {arabicNumber(view?.juz ?? 1)}</span>
+          </p>
+          <div className="readbar__actions">
+            <button
+              type="button"
+              className={`readbar__btn readbar__btn--text${tajweedOn ? ' is-on' : ''}`}
+              onClick={() => setTajweedOn((value) => !value)}
+              aria-pressed={tajweedOn}
+              aria-label="ألوان التجويد"
+            >
+              تجويد
+            </button>
+            <button
+              type="button"
+              className={`readbar__btn${isBookmarked ? ' is-on' : ''}`}
+              onClick={toggleBookmark}
+              aria-pressed={isBookmarked}
+              aria-label={isBookmarked ? 'إزالة العلامة المرجعية' : 'وضع علامة مرجعية'}
+            >
+              <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  d="M6.5 4h11v16l-5.5-4-5.5 4z"
+                  fill={isBookmarked ? 'currentColor' : 'none'}
+                  stroke="currentColor"
+                  strokeWidth="1.7"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            </button>
+            <button type="button" className="readbar__btn" onClick={() => setNav('search')} aria-label="بحث">
+              <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="10.5" cy="10.5" r="5.8" fill="none" stroke="currentColor" strokeWidth="1.8" />
+                <path d="M15 15l4.6 4.6" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+              </svg>
+            </button>
+          </div>
+        </div>
         <article
           className={`page${drag.dx !== 0 ? ' page--drag' : ''}${drag.leaving !== null ? ' page--leaving' : ''}`}
           aria-label="نص الصفحة"
@@ -462,14 +556,16 @@ export default function App() {
             opacity: drag.dx === 0 ? 1 : Math.max(0.35, 1 - Math.abs(drag.dx) / 520),
           }}
         >
+          {startsSurah && (
           <header className="page__head">
             <p className="page__kicker">
               {blocks.length > 1 ? blocks.map((block) => block.surah.name).join(' · ') : 'سورة'}
             </p>
             <h1 className="page__title">{blocks[0]?.surah.name ?? 'الملك'}</h1>
             <p className="page__rule" aria-hidden="true" />
-            {page === 1 && basmala !== '' && <p className="page__basmala">{basmala}</p>}
+            {page !== 1 && blocks[0]?.surah.number !== 9 && basmala !== '' && <p className="page__basmala">{basmala}</p>}
           </header>
+          )}
 
           {view === null && <p className="page__loading">جارٍ تحضير الصفحة…</p>}
 
@@ -489,6 +585,7 @@ export default function App() {
                   activeWord={block.surah.number === audioSurah ? reader.activeWord : null}
                   selectedAyah={block.surah.number === audioSurah ? reader.selectedAyah : -1}
                   playing={reader.playing}
+                  tajweedOn={tajweedOn}
                   tafsirText={tafsirText}
                   tafsirSource={reader.tafsir?.sourceName ?? null}
                   onSelectAyah={(number) => {
@@ -504,6 +601,19 @@ export default function App() {
             </ol>
           ))}
         </article>
+        {tajweedOn && (
+          <aside className="legend" aria-label="دليل ألوان التجويد">
+            <ul className="legend__list">
+              {LEGEND.map((item) => (
+                <li key={item.group} className="legend__item">
+                  <span className="legend__dot" style={{ background: item.color }} aria-hidden="true" />
+                  {item.label}
+                </li>
+              ))}
+            </ul>
+            {tajweedSource !== '' && <p className="legend__source">نص التجويد: {tajweedSource} · alquran.cloud</p>}
+          </aside>
+        )}
       </main>
 
       {DESIGN !== 1 && (
@@ -516,36 +626,13 @@ export default function App() {
         </aside>
       )}
 
-      <div className="pager" aria-label="تقليب الصفحات">
-        <button type="button" className="pager__step" onClick={() => turn(-1)} aria-label="الصفحة السابقة">
-          ‹
-        </button>
-        <form
-          className="pager__form"
-          onSubmit={(event) => {
-            event.preventDefault();
-            goToPage();
-          }}
-        >
-          <span className="pager__label">صفحة</span>
-          <input
-            className="pager__field"
-            type="text"
-            inputMode="numeric"
-            value={pageField === '' ? arabicNumber(page) : pageField}
-            onChange={(event) => setPageField(event.target.value)}
-            onFocus={(event) => {
-              setPageField('');
-              event.currentTarget.select();
-            }}
-            aria-label="رقم الصفحة"
-          />
-          <span className="pager__total">من {arabicNumber(pageCount)}</span>
-        </form>
-        <button type="button" className="pager__step" onClick={() => turn(1)} aria-label="الصفحة التالية">
-          ›
-        </button>
-      </div>
+      <PageStrip
+        page={page}
+        pageCount={pageCount}
+        playing={reader.playing}
+        onPage={setPage}
+        onToggle={reader.toggle}
+      />
 
       {DESIGN === 1 && (
         <>

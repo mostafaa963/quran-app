@@ -1,6 +1,7 @@
 import { Fragment } from 'react';
 import type { Ayah } from '../data/types';
 import { arabicNumber } from '../lib/timings';
+import { groupOf, parseTajweed } from '../lib/tajweed';
 
 interface AyahViewProps {
   /** Page mode renders more than one surah, so the anchor id needs a prefix. */
@@ -10,6 +11,7 @@ interface AyahViewProps {
   activeWord: number | null;
   selectedAyah: number;
   playing: boolean;
+  tajweedOn?: boolean;
   tafsirText: string | null;
   tafsirSource: string | null;
   onSelectAyah: (ayah: number) => void;
@@ -28,6 +30,7 @@ export function AyahView({
   activeWord,
   selectedAyah,
   playing,
+  tajweedOn = false,
   tafsirText,
   tafsirSource,
   onSelectAyah,
@@ -45,17 +48,31 @@ export function AyahView({
     >
       <div className="ayah__line">
         <span className="ayah__text">
-          {ayah.words.map((word) => (
-            <Fragment key={word.index}>
-            <span
-              className={`word${isReciting && activeWord === word.index ? ' is-sounding' : ''}`}
-              data-word={word.index}
-              onClick={() => onSelectAyah(ayah.number)}
-            >
-              {word.uthmani}
-            </span>{' '}
-            </Fragment>
-          ))}
+          {tajweedOn && ayah.tajweed !== undefined ? (
+            <span className="word word--tajweed" onClick={() => onSelectAyah(ayah.number)}>
+              {parseTajweed(ayah.tajweed).map((part, index) =>
+                part.rule === null ? (
+                  part.text
+                ) : (
+                  <span key={index} className={`tj tj--${groupOf(part.rule) ?? 'none'}`} data-rule={part.rule}>
+                    {part.text}
+                  </span>
+                ),
+              )}{' '}
+            </span>
+          ) : (
+            ayah.words.map((word) => (
+              <Fragment key={word.index}>
+                <span
+                  className={`word${isReciting && activeWord === word.index ? ' is-sounding' : ''}`}
+                  data-word={word.index}
+                  onClick={() => onSelectAyah(ayah.number)}
+                >
+                  {word.uthmani}
+                </span>{' '}
+              </Fragment>
+            ))
+          )}
         </span>
         <span className="ayah__marker" aria-label={`الآية ${arabicNumber(ayah.number)}`}>
           {arabicNumber(ayah.number)}

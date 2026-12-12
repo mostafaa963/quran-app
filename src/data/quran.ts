@@ -249,6 +249,7 @@ export interface PageBlock {
 export interface PageView {
   page: number;
   blocks: PageBlock[];
+  juz: number;
 }
 
 export async function fetchPageCount(): Promise<number> {
@@ -258,7 +259,7 @@ export async function fetchPageCount(): Promise<number> {
 
 /** One mushaf page: the ayat printed on it, grouped by surah. */
 export async function fetchPage(page: number): Promise<PageView> {
-  const { mushaf } = await bundle();
+  const { mushaf, tajweed } = await bundle();
   const blocks: PageBlock[] = [];
   for (const entry of mushaf.surahs) {
     const pages = entry.pages;
@@ -272,6 +273,7 @@ export async function fetchPage(page: number): Promise<PageView> {
       const words = entry.ayahs[i] ?? [];
       ayahs.push({
         number: i + 1,
+        tajweed: tajweed.bySurah[String(entry.n)]?.[i],
         words: words.map((uthmani, index): Word => ({ index: index + 1, uthmani, plain: uthmani, id: 0 })),
       });
     }
@@ -287,7 +289,7 @@ export async function fetchPage(page: number): Promise<PageView> {
       ayahs,
     });
   }
-  return { page, blocks };
+  return { page, blocks, juz: tajweed.pageJuz[page - 1] ?? 1 };
 }
 
 interface IndexedHit extends SearchHit {
@@ -354,4 +356,14 @@ export async function searchQuran(query: string, limit = 40): Promise<SearchResu
     total: found.length,
     hits: found.slice(0, limit).map(({ norm: _norm, ...hit }) => hit),
   };
+}
+
+export async function fetchTajweedSource(): Promise<string> {
+  const { tajweed } = await bundle();
+  return tajweed.sourceName;
+}
+
+export async function fetchJuzStarts(): Promise<{ juz: number; surah: number; ayah: number; page: number }[]> {
+  const { tajweed } = await bundle();
+  return tajweed.juzStarts;
 }
