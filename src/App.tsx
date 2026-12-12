@@ -227,6 +227,8 @@ export default function App() {
       if (Math.abs(dx) < 12 || Math.abs(dx) < Math.abs(dy) * 1.4) return;
       start.active = true;
       event.currentTarget.setPointerCapture?.(event.pointerId);
+      window.getSelection()?.removeAllRanges();
+      document.body.style.userSelect = 'none';
     }
     start.dx = dx;
     setDrag({ dx, leaving: null });
@@ -235,6 +237,7 @@ export default function App() {
   function endDrag(): void {
     const start = dragRef.current;
     dragRef.current = null;
+    document.body.style.userSelect = '';
     if (start === null || !start.active) {
       setDrag({ dx: 0, leaving: null });
       return;

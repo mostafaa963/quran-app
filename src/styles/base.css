@@ -1249,6 +1249,8 @@ a {
 .page--drag {
   transition: none;
   cursor: grabbing;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 .page--leaving {
