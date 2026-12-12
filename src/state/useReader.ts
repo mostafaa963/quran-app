@@ -25,6 +25,8 @@ export interface Reader {
   wordTimings: WordTiming[];
   tafsir: Tafsir | null;
   tafsirStatus: LoadStatus;
+  /** True when the recitation could not be reached: the text still reads. */
+  audioOffline: boolean;
   editionId: string;
   playing: boolean;
   timeMs: number;
@@ -79,6 +81,7 @@ export function useReader(surahNumber: number): Reader {
   const [ayahTimings, setAyahTimings] = useState<AyahTiming[]>([]);
   const [wordTimings, setWordTimings] = useState<WordTiming[]>([]);
   const [tafsir, setTafsir] = useState<Tafsir | null>(null);
+  const [audioOffline, setAudioOffline] = useState(false);
   const [tafsirStatus, setTafsirStatus] = useState<LoadStatus>('loading');
   const [editionId, setEditionId] = useState<string>(() => readString(EDITION_KEY, DEFAULT_TAFSIR));
   const [playing, setPlaying] = useState(false);
@@ -104,30 +107,49 @@ export function useReader(surahNumber: number): Reader {
     setPlaying(false);
   }, [surahNumber]);
 
-  // ---- load the surah -------------------------------------------------------
+  // ---- load the surah text: it ships inside the app -----------------------
   useEffect(() => {
     let cancelled = false;
     setStatus('loading');
     setError(null);
-    Promise.all([
-      fetchSurahText(surahNumber),
-      fetchRecitation(surahNumber),
-      fetchAyahTimings(surahNumber),
-      fetchWordTimings(surahNumber),
-    ])
-      .then(([text, audio, ayahs, words]) => {
+    fetchSurahText(surahNumber)
+      .then((text) => {
         if (cancelled) return;
         setSurah(text);
-        setRecitation(audio);
-        setAyahTimings(ayahs);
-        setWordTimings(words);
-        setDurationMs(audio.durationMs);
         setStatus('ready');
       })
       .catch((cause: unknown) => {
         if (cancelled) return;
         setError(cause instanceof Error ? cause.message : 'تعذّر تحميل السورة');
         setStatus('error');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [surahNumber]);
+
+  // ---- the recitation is the one part that needs the network ---------------
+  useEffect(() => {
+    let cancelled = false;
+    setAudioOffline(false);
+    setRecitation(null);
+    setAyahTimings([]);
+    setWordTimings([]);
+    Promise.all([
+      fetchRecitation(surahNumber),
+      fetchAyahTimings(surahNumber),
+      fetchWordTimings(surahNumber),
+    ])
+      .then(([audio, ayahs, words]) => {
+        if (cancelled) return;
+        setRecitation(audio);
+        setAyahTimings(ayahs);
+        setWordTimings(words);
+        setDurationMs(audio.durationMs);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setAudioOffline(true);
       });
     return () => {
       cancelled = true;
@@ -297,6 +319,7 @@ export function useReader(surahNumber: number): Reader {
     wordTimings,
     tafsir,
     tafsirStatus,
+    audioOffline,
     editionId,
     playing,
     timeMs,

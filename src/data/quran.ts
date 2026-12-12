@@ -102,15 +102,6 @@ type SurahResponse = {
   };
 };
 
-type TextResponse = {
-  data: {
-    surah: number;
-    edition: string;
-    counting: string;
-    ayahs: [number, [number, string, string, number][]][];
-  };
-};
-
 type RecitationResponse = {
   data: { duration_ms: number; files: { original: { url: string | null } } };
 };
@@ -144,15 +135,26 @@ export async function fetchSurahMeta(surah: number): Promise<SurahMeta> {
 }
 
 export async function fetchSurahText(surah: number): Promise<SurahText> {
-  const [meta, body] = await Promise.all([
-    fetchSurahMeta(surah),
-    getJson<TextResponse>(`${MP3}/surahs/${surah}/text`),
-  ]);
-  const ayahs: Ayah[] = body.data.ayahs.map(([number, words]) => ({
-    number,
-    words: words.map(([index, uthmani, plain, id]): Word => ({ index, uthmani, plain, id })),
+  const { mushaf } = await bundle();
+  const entry = mushaf.surahs.find((item) => item.n === surah);
+  if (entry === undefined) throw new Error('السورة غير موجودة في النسخة المحفوظة');
+  const ayahs: Ayah[] = entry.ayahs.map((words, index) => ({
+    number: index + 1,
+    words: words.map((uthmani, wordIndex): Word => ({ index: wordIndex + 1, uthmani, plain: uthmani, id: 0 })),
   }));
-  return { meta, ayahs, edition: body.data.edition, counting: body.data.counting };
+  return {
+    meta: {
+      number: entry.n,
+      name: entry.name,
+      ayahCount: entry.ayahs.length,
+      revelation: entry.rev,
+      juzStart: 0,
+      juzEnd: 0,
+    },
+    ayahs,
+    edition: mushaf.edition,
+    counting: mushaf.counting,
+  };
 }
 
 export async function fetchRecitation(surah: number): Promise<Recitation> {
@@ -179,6 +181,16 @@ export async function fetchWordTimings(surah: number): Promise<WordTiming[]> {
 }
 
 export async function fetchTafsir(surah: number, editionId: string): Promise<Tafsir> {
+  // the bundled edition is the one that works with no network
+  if (editionId === DEFAULT_TAFSIR) {
+    const { tafsir } = await bundle();
+    const texts = tafsir.bySurah[String(surah)] ?? [];
+    return {
+      editionId,
+      sourceName: tafsir.sourceName,
+      ayahs: texts.map((text, index) => ({ ayah: index + 1, text })),
+    };
+  }
   const body = await getJson<TafsirResponse>(`${AQ}/surah/${surah}/${editionId}`);
   return {
     editionId,
@@ -209,36 +221,24 @@ export async function fetchWordGlosses(surah: number, ayah: number): Promise<Wor
  * carries the Uthmani string for display.
  * ------------------------------------------------------------------ */
 
-type SurahListResponse = {
-  data: {
-    number: number;
-    name: string;
-    ayah_count: number;
-    revelation: 'makki' | 'madani';
-    juzs: { start: number; end: number };
-  }[];
-};
+/** The bundled text and tafsir, loaded once on demand as their own chunk. */
+let bundlePromise: Promise<typeof import('./offline/data')> | null = null;
 
-export async function fetchSurahList(): Promise<SurahEntry[]> {
-  const body = await getJson<SurahListResponse>(`${MP3}/surahs`);
-  return body.data.map((entry) => ({
-    number: entry.number,
-    name: entry.name,
-    ayahCount: entry.ayah_count,
-    revelation: entry.revelation,
-    juzStart: entry.juzs.start,
-  }));
+function bundle(): Promise<typeof import('./offline/data')> {
+  if (bundlePromise === null) bundlePromise = import('./offline/data');
+  return bundlePromise;
 }
 
-type FullQuranResponse = {
-  data: {
-    surahs: {
-      number: number;
-      name: string;
-      ayahs: { numberInSurah: number; text: string }[];
-    }[];
-  };
-};
+export async function fetchSurahList(): Promise<SurahEntry[]> {
+  const { mushaf } = await bundle();
+  return mushaf.surahs.map((entry) => ({
+    number: entry.n,
+    name: entry.name,
+    ayahCount: entry.ayahs.length,
+    revelation: entry.rev,
+    juzStart: 0,
+  }));
+}
 
 interface IndexedHit extends SearchHit {
   norm: string;
@@ -258,37 +258,30 @@ export function normalizeArabic(input: string): string {
     .replace(/\u0626/g, '\u064A')
     .replace(/\u0624/g, '\u0648')
     .replace(/\u0629/g, '\u0647')
+    // the Uthmani text writes a long a as a small alef over the letter, and
+    // people type it as a full alef, so neither side keeps its alefs
+    .replace(/\u0627/g, '')
     .replace(/\s+/g, ' ')
     .trim();
 }
 
 function loadQuranIndex(): Promise<IndexedHit[]> {
   if (indexPromise !== null) return indexPromise;
-  indexPromise = (async () => {
-    const response = await fetch(`${AQ}/quran/quran-uthmani`, {
-      headers: { Accept: 'application/json', 'Accept-Language': 'ar' },
-    });
-    if (!response.ok) throw new Error(`${response.status} ${response.statusText}`);
-    const body = (await response.json()) as FullQuranResponse;
+  indexPromise = bundle().then(({ mushaf }) => {
     const hits: IndexedHit[] = [];
-    for (const surah of body.data.surahs) {
-      for (const ayah of surah.ayahs) {
+    for (const surah of mushaf.surahs) {
+      surah.ayahs.forEach((words, index) => {
+        const text = words.join(' ');
         hits.push({
-          surah: surah.number,
-          surahName: surah.name
-            .replace(/^سُورَةُ\s*/, '')
-            .replace(MARKS, '')
-            .replace(/\u0671/g, '\u0627'),
-          ayah: ayah.numberInSurah,
-          text: ayah.text,
-          norm: normalizeArabic(ayah.text),
+          surah: surah.n,
+          surahName: surah.name,
+          ayah: index + 1,
+          text,
+          norm: normalizeArabic(text),
         });
-      }
+      });
     }
     return hits;
-  })().catch((cause: unknown) => {
-    indexPromise = null;
-    throw cause;
   });
   return indexPromise;
 }

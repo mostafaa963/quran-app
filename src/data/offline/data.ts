@@ -1,0 +1,34 @@
+/**
+ * The offline bundle, built once by build-offline.py:
+ *
+ *  - mushaf.json  — the Uthmani text word by word, exactly as the edition
+ *    publishes it, in the same tokenisation the recitation timings use.
+ *  - tafsir-muyassar.json — one tafsir edition, as published, with its name.
+ *
+ * Both are imported as modules rather than fetched, so the app reads them
+ * from inside the APK with no network and no file:// CORS problem.
+ */
+import mushafRaw from './mushaf.json';
+import tafsirRaw from './tafsir-muyassar.json';
+
+export interface OfflineSurah {
+  n: number;
+  name: string;
+  rev: 'makki' | 'madani';
+  /** One entry per ayah, each a list of words. */
+  ayahs: string[][];
+}
+
+export interface MushafBundle {
+  edition: string;
+  counting: string;
+  surahs: OfflineSurah[];
+}
+
+export interface TafsirBundle {
+  sourceName: string;
+  bySurah: Record<string, string[]>;
+}
+
+export const mushaf = mushafRaw as unknown as MushafBundle;
+export const tafsir = tafsirRaw as unknown as TafsirBundle;

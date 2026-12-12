@@ -261,7 +261,6 @@ export default function App() {
           </button>
           <span className="chip">{reader.surah?.meta.revelation === 'madani' ? 'مدنية' : 'مكية'}</span>
           <span className="chip">{arabicNumber(reader.surah?.meta.ayahCount ?? 30)} آية</span>
-          <span className="chip">الجزء {arabicNumber(reader.surah?.meta.juzStart ?? 29)}</span>
         </div>
       </header>
 
@@ -295,6 +294,9 @@ export default function App() {
         </article>
 
         <aside className="rail" aria-label="المشغّل والتفسير">
+          {reader.audioOffline && (
+            <p className="rail__offline">النص والتفسير شغالين من غير نت. الصوت محتاج اتصال.</p>
+          )}
           <Player
             playing={reader.playing}
             timeMs={reader.timeMs}
