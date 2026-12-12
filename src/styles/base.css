@@ -1249,6 +1249,7 @@ a {
 .page--drag {
   transition: none;
   cursor: grabbing;
+  box-shadow: -46px 34px 70px -56px rgba(40, 30, 10, 0.95), 0 40px 70px -55px rgba(60, 45, 20, 0.7);
   user-select: none;
   -webkit-user-select: none;
 }
