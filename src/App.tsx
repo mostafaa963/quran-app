@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AyahView } from './components/AyahView';
 import { TafsirCard } from './components/TafsirCard';
 import { PageStrip } from './components/PageStrip';
+import { Player } from './components/Player';
 import { IndexScreen } from './screens/IndexScreen';
 import { BookmarksScreen } from './screens/BookmarksScreen';
 import { PrayerScreen } from './screens/PrayerScreen';
@@ -125,6 +126,7 @@ export default function App() {
   const [found, setFound] = useState<SearchResult | null>(null);
   const [jump, setJump] = useState<{ page: number; surah: number; ayah: number } | null>(null);
   const [showTafsir, setShowTafsir] = useState(false);
+  const [showPlayer, setShowPlayer] = useState(false);
 
   useEffect(() => {
     document.documentElement.dataset['design'] = String(DESIGN);
@@ -346,6 +348,8 @@ export default function App() {
       return;
     }
     reader.toggle();
+    setShowPlayer(true);
+    setShowTafsir(false);
   }
 
   // the page text takes the largest size that still fits the screen, so a page reads without scrolling
@@ -368,7 +372,7 @@ export default function App() {
     const observer = new ResizeObserver(fit);
     observer.observe(box);
     return () => observer.disconnect();
-  }, [nav, view, tajweedOn, scale, showTafsir, page]);
+  }, [nav, view, tajweedOn, scale, showTafsir, showPlayer, page]);
 
   function openPage(target: number): void {
     setNav('mushaf');
@@ -412,6 +416,24 @@ export default function App() {
     });
   }
 
+
+  const playerNode = (
+    <Player
+      playing={reader.playing}
+      timeMs={reader.timeMs}
+      durationMs={reader.durationMs}
+      activeAyah={reader.activeAyah}
+      ayahCount={reader.surah?.meta.ayahCount ?? 30}
+      rate={reader.rate}
+      repeat={reader.repeat}
+      onToggle={reader.toggle}
+      onNext={reader.next}
+      onPrevious={reader.previous}
+      onSeek={reader.seekRatio}
+      onRate={reader.setRate}
+      onRepeat={reader.toggleRepeat}
+    />
+  );
 
   const tafsirNode = (
     <TafsirCard
@@ -508,6 +530,7 @@ export default function App() {
                     if (block.surah.number !== audioSurah) setAudioSurah(block.surah.number);
                     reader.selectAyah(number);
                     setShowTafsir(true);
+                    setShowPlayer(false);
                   }}
                   onPlayAyah={(number) => {
                     if (block.surah.number !== audioSurah) setAudioSurah(block.surah.number);
@@ -526,6 +549,15 @@ export default function App() {
               ✕
             </button>
             {tafsirNode}
+          </section>
+        )}
+
+        {showPlayer && (
+          <section className="rsheet" role="dialog" aria-label="المشغّل">
+            <button type="button" className="rsheet__close" onClick={() => setShowPlayer(false)} aria-label="إغلاق المشغّل">
+              ✕
+            </button>
+            {playerNode}
           </section>
         )}
 
