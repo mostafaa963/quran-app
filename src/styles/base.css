@@ -1200,3 +1200,40 @@ a {
     bottom: 78px;
   }
 }
+
+/* the index and the search are their own screens */
+.app--screen .stage,
+.app--screen .pager,
+.app--screen .controls,
+.app--screen .sheet {
+  display: none;
+}
+
+.pager__field {
+  width: 66px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+@media (max-width: 700px) {
+  /* on a phone the page turner and the buttons sit under the text, not over it */
+  .pager,
+  .controls {
+    position: static;
+    inset-inline: auto;
+    bottom: auto;
+    margin: 16px auto 0;
+    box-shadow: none;
+  }
+
+  .controls {
+    padding: 0 14px;
+  }
+
+  .sheet {
+    position: static;
+    width: auto;
+    max-height: none;
+    margin: 14px 14px 0;
+  }
+}

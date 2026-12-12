@@ -236,7 +236,8 @@ export default function App() {
   }
 
   function goToPage(): void {
-    const parsed = Number(pageField.replace(/[^\d]/g, ''));
+    const latin = pageField.replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x0660));
+    const parsed = Number(latin.replace(/[^\d]/g, ''));
     if (Number.isFinite(parsed) && parsed >= 1 && parsed <= pageCount) {
       setPage(parsed);
       setPageField('');
@@ -284,7 +285,7 @@ export default function App() {
   const blocks = view?.blocks ?? [];
 
   return (
-    <div className="app">
+    <div className={`app${nav === 'mushaf' ? '' : ' app--screen'}`}>
       <header className="topbar">
         <div className="brand">
           <span className="brand__mark" aria-hidden="true">۩</span>
@@ -475,9 +476,12 @@ export default function App() {
             className="pager__field"
             type="text"
             inputMode="numeric"
-            value={pageField}
+            value={pageField === '' ? arabicNumber(page) : pageField}
             onChange={(event) => setPageField(event.target.value)}
-            placeholder={arabicNumber(page)}
+            onFocus={(event) => {
+              setPageField('');
+              event.currentTarget.select();
+            }}
             aria-label="رقم الصفحة"
           />
           <span className="pager__total">من {arabicNumber(pageCount)}</span>
