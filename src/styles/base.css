@@ -1776,3 +1776,121 @@ a {
 }
 
 .app--screen .strip { display: none; }
+
+.prayer__head {
+  padding: 18px 16px;
+  text-align: center;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+
+.prayer__date {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.prayer__next {
+  margin-top: 4px;
+  font-family: var(--font-display);
+  font-size: 22px;
+  color: var(--accent);
+}
+
+.prayer__next span {
+  display: block;
+  font-family: var(--font-ui);
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.row--time {
+  justify-content: space-between;
+}
+
+.pill {
+  padding: 7px 14px;
+  border: 1px solid var(--accent);
+  border-radius: var(--r-pill);
+  color: var(--accent);
+  font-size: 13px;
+}
+
+.qibla {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 18px 16px;
+  background: var(--surface);
+}
+
+.qibla__dial {
+  position: relative;
+  flex: none;
+  width: 112px;
+  height: 112px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--page);
+}
+
+.qibla__n {
+  position: absolute;
+  top: 4px;
+  inset-inline: 0;
+  text-align: center;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.qibla__arrow {
+  position: absolute;
+  inset: 14px 50% 14px auto;
+  width: 0;
+  transform-origin: 50% 50%;
+}
+
+.qibla__arrow::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -7px;
+  border-inline: 7px solid transparent;
+  border-bottom: 38px solid var(--accent);
+}
+
+.qibla__arrow::after {
+  content: '';
+  position: absolute;
+  top: 38px;
+  left: -1.5px;
+  width: 3px;
+  height: 20px;
+  background: var(--accent);
+  opacity: 0.45;
+}
+
+.qibla__text {
+  font-size: 16px;
+}
+
+.qibla__text span {
+  display: block;
+  margin-top: 4px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+/* six tabs: let the row scroll sideways rather than push the page wider than the screen */
+.nav {
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.nav::-webkit-scrollbar {
+  display: none;
+}
+
+.nav__item {
+  flex: none;
+}

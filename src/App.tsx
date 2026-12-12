@@ -6,6 +6,7 @@ import { PageStrip } from './components/PageStrip';
 import { LEGEND } from './lib/tajweed';
 import { IndexScreen } from './screens/IndexScreen';
 import { BookmarksScreen } from './screens/BookmarksScreen';
+import { PrayerScreen } from './screens/PrayerScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
 import { KEYS, load, save, type Bookmark, type LastRead } from './lib/store';
 import {
@@ -96,7 +97,7 @@ export default function App() {
   const [pageCount, setPageCount] = useState(604);
   const [view, setView] = useState<PageView | null>(null);
   const [audioSurah, setAudioSurah] = useState(67);
-  const [nav, setNav] = useState<'mushaf' | 'index' | 'bookmarks' | 'search' | 'settings'>('mushaf');
+  const [nav, setNav] = useState<'mushaf' | 'index' | 'bookmarks' | 'prayer' | 'search' | 'settings'>('mushaf');
   const [tajweedOn, setTajweedOn] = useState<boolean>(() => {
     try {
       return window.localStorage.getItem(TAJWEED_KEY) !== 'off';
@@ -448,6 +449,14 @@ export default function App() {
           </button>
           <button
             type="button"
+            className={`nav__item${nav === 'prayer' ? ' is-on' : ''}`}
+            aria-current={nav === 'prayer' ? 'page' : undefined}
+            onClick={() => setNav('prayer')}
+          >
+            الصلاة
+          </button>
+          <button
+            type="button"
             className={`nav__item${nav === 'search' ? ' is-on' : ''}`}
             aria-current={nav === 'search' ? 'page' : undefined}
             onClick={() => setNav('search')}
@@ -562,6 +571,8 @@ export default function App() {
           onRemove={(target) => setBookmarks((current) => current.filter((item) => item.page !== target))}
         />
       )}
+
+      {nav === 'prayer' && <PrayerScreen />}
 
       {nav === 'settings' && (
         <SettingsScreen

@@ -36,6 +36,7 @@ export const KEYS = {
   recent: 'quran.recent',
   scale: 'quran.scale',
   helpSeen: 'quran.helpSeen',
+  place: 'quran.place',
 } as const;
 
 /** "منذ ٣ ساعات" for the continue-reading row. */
