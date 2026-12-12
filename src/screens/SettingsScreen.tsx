@@ -1,4 +1,5 @@
 import { RECITERS, TAFSIR_EDITIONS, styleLabel } from '../data/quran';
+import { LEGEND } from '../lib/tajweed';
 
 interface SettingsScreenProps {
   reciter: string;
@@ -11,8 +12,7 @@ interface SettingsScreenProps {
   onScale: (scale: number) => void;
   tajweedOn: boolean;
   onTajweed: (on: boolean) => void;
-  helpOn: boolean;
-  onHelp: (on: boolean) => void;
+  tajweedSource: string;
   onShare: () => void;
   shareNote: string;
 }
@@ -70,6 +70,19 @@ export function SettingsScreen(props: SettingsScreenProps) {
           <span className="set__name">ألوان التجويد</span>
           <Toggle on={props.tajweedOn} onChange={props.onTajweed} label="ألوان التجويد" />
         </div>
+        {props.tajweedOn && (
+          <div className="legend legend--settings" aria-label="دليل ألوان التجويد">
+            <ul className="legend__list">
+              {LEGEND.map((item) => (
+                <li key={item.group} className="legend__item">
+                  <span className="legend__dot" style={{ background: item.color }} aria-hidden="true" />
+                  {item.label}
+                </li>
+              ))}
+            </ul>
+            {props.tajweedSource !== '' && <p className="legend__source">نص التجويد: {props.tajweedSource} · alquran.cloud</p>}
+          </div>
+        )}
         <div className="set__row">
           <span className="set__name">حجم الخط</span>
           <Stepper
@@ -87,10 +100,6 @@ export function SettingsScreen(props: SettingsScreenProps) {
             onMinus={() => props.onRate(Math.max(0.5, Math.round((rate - 0.25) * 100) / 100))}
             onPlus={() => props.onRate(Math.min(2, Math.round((rate + 0.25) * 100) / 100))}
           />
-        </div>
-        <div className="set__row">
-          <span className="set__name">إظهار المساعدة عند البدء</span>
-          <Toggle on={props.helpOn} onChange={props.onHelp} label="إظهار المساعدة عند البدء" />
         </div>
       </div>
 

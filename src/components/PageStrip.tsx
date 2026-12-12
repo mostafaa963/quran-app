@@ -17,20 +17,6 @@ export function PageStrip({ page, pageCount, playing, onPage, onToggle }: PageSt
   const ratio = (page - 1) / Math.max(1, pageCount - 1);
   return (
     <div className="strip" aria-label="تقليب الصفحات">
-      <button
-        type="button"
-        className="strip__play"
-        onClick={onToggle}
-        aria-label={playing ? 'إيقاف التلاوة' : 'تشغيل التلاوة'}
-      >
-        <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
-          {playing ? (
-            <path d="M7.5 5h3.2v14H7.5zM13.3 5h3.2v14h-3.2z" fill="currentColor" />
-          ) : (
-            <path d="M8 5.2v13.6L19 12z" fill="currentColor" />
-          )}
-        </svg>
-      </button>
       <div className="strip__track" dir="rtl">
         <span className="strip__dots" aria-hidden="true" />
         <span className="strip__chip" style={{ insetInlineStart: `calc(${ratio * 100}% - ${ratio * 52}px)` }}>
@@ -47,6 +33,20 @@ export function PageStrip({ page, pageCount, playing, onPage, onToggle }: PageSt
           aria-valuetext={`صفحة ${arabicNumber(page)} من ${arabicNumber(pageCount)}`}
         />
       </div>
+      <button
+        type="button"
+        className="strip__play"
+        onClick={onToggle}
+        aria-label={playing ? 'إيقاف التلاوة' : 'تشغيل التلاوة'}
+      >
+        <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+          {playing ? (
+            <path d="M7.5 5h3.2v14H7.5zM13.3 5h3.2v14h-3.2z" fill="currentColor" />
+          ) : (
+            <path d="M8 5.2v13.6L19 12z" fill="currentColor" />
+          )}
+        </svg>
+      </button>
     </div>
   );
 }

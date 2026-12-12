@@ -1,9 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AyahView } from './components/AyahView';
-import { Player } from './components/Player';
 import { TafsirCard } from './components/TafsirCard';
 import { PageStrip } from './components/PageStrip';
-import { LEGEND } from './lib/tajweed';
 import { IndexScreen } from './screens/IndexScreen';
 import { BookmarksScreen } from './screens/BookmarksScreen';
 import { PrayerScreen } from './screens/PrayerScreen';
@@ -111,9 +109,9 @@ export default function App() {
   const [recent, setRecent] = useState<string[]>(() => load<string[]>(KEYS.recent, []));
   const [reciterCode, setReciterCode] = useState(RECITER.code);
   const [scale, setScale] = useState<number>(() => load<number>(KEYS.scale, 1));
-  const [helpOn, setHelpOn] = useState<boolean>(() => load<string>(KEYS.helpSeen, 'on') !== 'off');
-  const [helpOpen, setHelpOpen] = useState(true);
   const [shareNote, setShareNote] = useState('');
+  const [audioNote, setAudioNote] = useState(false);
+  const textRef = useRef<HTMLElement | null>(null);
 
   const reader = useReader(audioSurah, reciterCode);
   const basmala = useBasmala();
@@ -127,11 +125,14 @@ export default function App() {
   const [found, setFound] = useState<SearchResult | null>(null);
   const [jump, setJump] = useState<{ page: number; surah: number; ayah: number } | null>(null);
   const [showTafsir, setShowTafsir] = useState(false);
-  const [showAudio, setShowAudio] = useState(false);
 
   useEffect(() => {
     document.documentElement.dataset['design'] = String(DESIGN);
   }, []);
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('is-reading', nav === 'mushaf');
+  }, [nav]);
 
   useEffect(() => {
     fetchTajweedSource().then(setTajweedSource).catch(() => setTajweedSource(''));
@@ -338,6 +339,37 @@ export default function App() {
     }
   }
 
+  function onPlay(): void {
+    if (reader.audioOffline && !reader.playing) {
+      setAudioNote(true);
+      window.setTimeout(() => setAudioNote(false), 3500);
+      return;
+    }
+    reader.toggle();
+  }
+
+  // the page text takes the largest size that still fits the screen, so a page reads without scrolling
+  useLayoutEffect(() => {
+    if (nav !== 'mushaf') return;
+    const box = textRef.current;
+    if (box === null) return;
+    const fit = (): void => {
+      let low = 15;
+      let high = Math.round(30 * scale);
+      while (low < high) {
+        const mid = Math.ceil((low + high) / 2);
+        box.style.setProperty('--fit', String(mid));
+        if (box.scrollHeight <= box.clientHeight + 1) low = mid;
+        else high = mid - 1;
+      }
+      box.style.setProperty('--fit', String(low));
+    };
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(box);
+    return () => observer.disconnect();
+  }, [nav, view, tajweedOn, scale, showTafsir, page]);
+
   function openPage(target: number): void {
     setNav('mushaf');
     setPage(target);
@@ -381,24 +413,6 @@ export default function App() {
   }
 
 
-  const playerNode = (
-    <Player
-      playing={reader.playing}
-      timeMs={reader.timeMs}
-      durationMs={reader.durationMs}
-      activeAyah={reader.activeAyah}
-      ayahCount={reader.surah?.meta.ayahCount ?? 30}
-      rate={reader.rate}
-      repeat={reader.repeat}
-      onToggle={reader.toggle}
-      onNext={reader.next}
-      onPrevious={reader.previous}
-      onSeek={reader.seekRatio}
-      onRate={reader.setRate}
-      onRepeat={reader.toggleRepeat}
-    />
-  );
-
   const tafsirNode = (
     <TafsirCard
       ayah={reader.selectedAyah}
@@ -414,8 +428,122 @@ export default function App() {
   const blocks = view?.blocks ?? [];
   const startsSurah = page === 1 || blocks[0]?.ayahs[0]?.number === 1;
 
+  const titleText = `سورة ${blocks[0]?.surah.name ?? ''}، الجزء ${arabicNumber(view?.juz ?? 1)}`;
+
+  if (nav === 'mushaf') {
+    return (
+      <div className="reading">
+        <header className="rbar">
+          <button type="button" className="rbar__btn" onClick={() => setNav('index')} aria-label="الفهرس والقوائم">
+            <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 12h15M13 6l6 6-6 6" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </button>
+          <h1 className="rbar__title">{titleText}</h1>
+          <button
+            type="button"
+            className={`rbar__btn${isBookmarked ? ' is-on' : ''}`}
+            onClick={toggleBookmark}
+            aria-pressed={isBookmarked}
+            aria-label={isBookmarked ? 'إزالة العلامة المرجعية' : 'وضع علامة مرجعية'}
+          >
+            <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M6.5 4h11v16l-5.5-4-5.5 4z" fill={isBookmarked ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
+            </svg>
+          </button>
+          <button type="button" className="rbar__btn" onClick={() => setNav('search')} aria-label="بحث">
+            <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="10.5" cy="10.5" r="5.8" fill="none" stroke="currentColor" strokeWidth="1.9" />
+              <path d="M15 15l4.6 4.6" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" />
+            </svg>
+          </button>
+        </header>
+
+        <main className="rtext" ref={textRef}>
+        <article
+          className={`page${drag.dx !== 0 ? ' page--drag' : ''}${drag.leaving !== null ? ' page--leaving' : ''}`}
+          aria-label="نص الصفحة"
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={endDrag}
+          onPointerCancel={endDrag}
+          style={{
+            transform: `translateX(${drag.leaving !== null ? drag.leaving * 105 : drag.dx}px)`,
+            opacity: drag.dx === 0 ? 1 : Math.max(0.35, 1 - Math.abs(drag.dx) / 520),
+          }}
+        >
+          {startsSurah && (
+          <header className="page__head">
+            <p className="page__kicker">
+              {blocks.length > 1 ? blocks.map((block) => block.surah.name).join(' · ') : 'سورة'}
+            </p>
+            <h1 className="page__title">{blocks[0]?.surah.name ?? 'الملك'}</h1>
+            <p className="page__rule" aria-hidden="true" />
+            {page !== 1 && blocks[0]?.surah.number !== 9 && basmala !== '' && <p className="page__basmala">{basmala}</p>}
+          </header>
+          )}
+
+          {view === null && <p className="page__loading">جارٍ تحضير الصفحة…</p>}
+
+          {blocks.map((block) => (
+            <ol className="ayat" key={block.surah.number}>
+              {block.surah.number !== blocks[0]?.surah.number && (
+                <li className="ayat__surah">
+                  <span className="ayat__surah-name">{block.surah.name}</span>
+                </li>
+              )}
+              {block.ayahs.map((ayah) => (
+                <AyahView
+                  key={`${block.surah.number}-${ayah.number}`}
+                  idPrefix={`ayah-${block.surah.number}-`}
+                  ayah={ayah}
+                  activeAyah={block.surah.number === audioSurah ? reader.activeAyah : -1}
+                  activeWord={block.surah.number === audioSurah ? reader.activeWord : null}
+                  selectedAyah={block.surah.number === audioSurah ? reader.selectedAyah : -1}
+                  playing={reader.playing}
+                  tajweedOn={tajweedOn}
+                  tafsirText={tafsirText}
+                  tafsirSource={reader.tafsir?.sourceName ?? null}
+                  onSelectAyah={(number) => {
+                    if (block.surah.number !== audioSurah) setAudioSurah(block.surah.number);
+                    reader.selectAyah(number);
+                    setShowTafsir(true);
+                  }}
+                  onPlayAyah={(number) => {
+                    if (block.surah.number !== audioSurah) setAudioSurah(block.surah.number);
+                    reader.playAyah(number);
+                  }}
+                />
+              ))}
+            </ol>
+          ))}
+        </article>
+        </main>
+
+        {showTafsir && (
+          <section className="rsheet" role="dialog" aria-label="التفسير">
+            <button type="button" className="rsheet__close" onClick={() => setShowTafsir(false)} aria-label="إغلاق التفسير">
+              ✕
+            </button>
+            {tafsirNode}
+          </section>
+        )}
+
+        {audioNote && <p className="rnote">الصوت محتاج اتصال بالنت. النص والتفسير شغالين من غير نت.</p>}
+
+        <PageStrip
+          page={page}
+          pageCount={pageCount}
+          playing={reader.playing}
+          onPage={setPage}
+          onToggle={onPlay}
+        />
+      </div>
+    );
+  }
+
   return (
-    <div className={`app${nav === 'mushaf' ? '' : ' app--screen'}`}>
+    <div className="app app--screen">
       <header className="topbar">
         <div className="brand">
           <span className="brand__mark" aria-hidden="true">۩</span>
@@ -425,8 +553,7 @@ export default function App() {
         <nav className="nav" aria-label="التنقل">
           <button
             type="button"
-            className={`nav__item${nav === 'mushaf' ? ' is-on' : ''}`}
-            aria-current={nav === 'mushaf' ? 'page' : undefined}
+            className="nav__item"
             onClick={() => setNav('mushaf')}
           >
             المصحف
@@ -473,12 +600,7 @@ export default function App() {
           </button>
         </nav>
 
-        {nav === 'mushaf' && (
-        <div className="topbar__chips">
-          <span className="chip">{reader.surah?.meta.revelation === 'madani' ? 'مدنية' : 'مكية'}</span>
-          <span className="chip">{arabicNumber(reader.surah?.meta.ayahCount ?? 30)} آية</span>
-        </div>
-        )}
+
       </header>
 
       {nav === 'search' && (
@@ -591,197 +713,12 @@ export default function App() {
           onScale={setScale}
           tajweedOn={tajweedOn}
           onTajweed={setTajweedOn}
-          helpOn={helpOn}
-          onHelp={(on) => {
-            setHelpOn(on);
-            save(KEYS.helpSeen, on ? 'on' : 'off');
-          }}
+          tajweedSource={tajweedSource}
           onShare={() => void share()}
           shareNote={shareNote}
         />
       )}
 
-      <main className="stage">
-        {helpOn && helpOpen && (
-          <div className="helpcard" role="note">
-            اسحب الصفحة يمين أو شمال لتقليب الصفحات. اضغط على أي آية يظهر التفسير، وزرار «تجويد» يشغّل الألوان ويطفّيها.
-            <br />
-            <button type="button" onClick={() => setHelpOpen(false)}>تمام</button>
-          </div>
-        )}
-        <div className="readbar">
-          <p className="readbar__where">
-            <span className="readbar__surah">سورة {blocks[0]?.surah.name ?? ''}</span>
-            <span className="readbar__juz">الجزء {arabicNumber(view?.juz ?? 1)}</span>
-          </p>
-          <div className="readbar__actions">
-            <button
-              type="button"
-              className={`readbar__btn readbar__btn--text${tajweedOn ? ' is-on' : ''}`}
-              onClick={() => setTajweedOn((value) => !value)}
-              aria-pressed={tajweedOn}
-              aria-label="ألوان التجويد"
-            >
-              تجويد
-            </button>
-            <button
-              type="button"
-              className={`readbar__btn${isBookmarked ? ' is-on' : ''}`}
-              onClick={toggleBookmark}
-              aria-pressed={isBookmarked}
-              aria-label={isBookmarked ? 'إزالة العلامة المرجعية' : 'وضع علامة مرجعية'}
-            >
-              <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
-                <path
-                  d="M6.5 4h11v16l-5.5-4-5.5 4z"
-                  fill={isBookmarked ? 'currentColor' : 'none'}
-                  stroke="currentColor"
-                  strokeWidth="1.7"
-                  strokeLinejoin="round"
-                />
-              </svg>
-            </button>
-            <button type="button" className="readbar__btn" onClick={() => setNav('search')} aria-label="بحث">
-              <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
-                <circle cx="10.5" cy="10.5" r="5.8" fill="none" stroke="currentColor" strokeWidth="1.8" />
-                <path d="M15 15l4.6 4.6" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-              </svg>
-            </button>
-          </div>
-        </div>
-        <article
-          className={`page${drag.dx !== 0 ? ' page--drag' : ''}${drag.leaving !== null ? ' page--leaving' : ''}`}
-          aria-label="نص الصفحة"
-          onPointerDown={onPointerDown}
-          onPointerMove={onPointerMove}
-          onPointerUp={endDrag}
-          onPointerCancel={endDrag}
-          style={{
-            transform: `translateX(${drag.leaving !== null ? drag.leaving * 105 : drag.dx}px)`,
-            opacity: drag.dx === 0 ? 1 : Math.max(0.35, 1 - Math.abs(drag.dx) / 520),
-          }}
-        >
-          {startsSurah && (
-          <header className="page__head">
-            <p className="page__kicker">
-              {blocks.length > 1 ? blocks.map((block) => block.surah.name).join(' · ') : 'سورة'}
-            </p>
-            <h1 className="page__title">{blocks[0]?.surah.name ?? 'الملك'}</h1>
-            <p className="page__rule" aria-hidden="true" />
-            {page !== 1 && blocks[0]?.surah.number !== 9 && basmala !== '' && <p className="page__basmala">{basmala}</p>}
-          </header>
-          )}
-
-          {view === null && <p className="page__loading">جارٍ تحضير الصفحة…</p>}
-
-          {blocks.map((block) => (
-            <ol className="ayat" key={block.surah.number}>
-              {block.surah.number !== blocks[0]?.surah.number && (
-                <li className="ayat__surah">
-                  <span className="ayat__surah-name">{block.surah.name}</span>
-                </li>
-              )}
-              {block.ayahs.map((ayah) => (
-                <AyahView
-                  key={`${block.surah.number}-${ayah.number}`}
-                  idPrefix={`ayah-${block.surah.number}-`}
-                  ayah={ayah}
-                  activeAyah={block.surah.number === audioSurah ? reader.activeAyah : -1}
-                  activeWord={block.surah.number === audioSurah ? reader.activeWord : null}
-                  selectedAyah={block.surah.number === audioSurah ? reader.selectedAyah : -1}
-                  playing={reader.playing}
-                  tajweedOn={tajweedOn}
-                  tafsirText={tafsirText}
-                  tafsirSource={reader.tafsir?.sourceName ?? null}
-                  onSelectAyah={(number) => {
-                    if (block.surah.number !== audioSurah) setAudioSurah(block.surah.number);
-                    reader.selectAyah(number);
-                  }}
-                  onPlayAyah={(number) => {
-                    if (block.surah.number !== audioSurah) setAudioSurah(block.surah.number);
-                    reader.playAyah(number);
-                  }}
-                />
-              ))}
-            </ol>
-          ))}
-        </article>
-        {tajweedOn && (
-          <aside className="legend" aria-label="دليل ألوان التجويد">
-            <ul className="legend__list">
-              {LEGEND.map((item) => (
-                <li key={item.group} className="legend__item">
-                  <span className="legend__dot" style={{ background: item.color }} aria-hidden="true" />
-                  {item.label}
-                </li>
-              ))}
-            </ul>
-            {tajweedSource !== '' && <p className="legend__source">نص التجويد: {tajweedSource} · alquran.cloud</p>}
-          </aside>
-        )}
-      </main>
-
-      {DESIGN !== 1 && (
-        <aside className="rail" aria-label="المشغّل والتفسير">
-          {reader.audioOffline && (
-            <p className="rail__offline">النص والتفسير شغالين من غير نت. الصوت محتاج اتصال.</p>
-          )}
-          {playerNode}
-          {tafsirNode}
-        </aside>
-      )}
-
-      <PageStrip
-        page={page}
-        pageCount={pageCount}
-        playing={reader.playing}
-        onPage={setPage}
-        onToggle={reader.toggle}
-      />
-
-      {DESIGN === 1 && (
-        <>
-          {showAudio && (
-            <div className="sheet" role="dialog" aria-label="المشغّل">
-              {reader.audioOffline && (
-                <p className="rail__offline">النص والتفسير شغالين من غير نت. الصوت محتاج اتصال.</p>
-              )}
-              {playerNode}
-            </div>
-          )}
-          {showTafsir && (
-            <div className="sheet" role="dialog" aria-label="التفسير">
-              {tafsirNode}
-            </div>
-          )}
-          <div className="controls">
-            <button
-              type="button"
-              className={`controls__btn${showTafsir ? ' is-on' : ''}`}
-              onClick={() => setShowTafsir((value) => !value)}
-              aria-pressed={showTafsir}
-            >
-              <span className="controls__glyph" aria-hidden="true">۞</span>
-              التفسير
-            </button>
-            <button
-              type="button"
-              className={`controls__btn${showAudio ? ' is-on' : ''}`}
-              onClick={() => setShowAudio((value) => !value)}
-              aria-pressed={showAudio}
-            >
-              <span className="controls__glyph" aria-hidden="true">▶</span>
-              الصوت
-            </button>
-          </div>
-        </>
-      )}
-
-      <footer className="sources">
-        <span className="sources__label">المصادر</span>
-        <a href="https://api.mp3quran.net" target="_blank" rel="noreferrer">النص والتلاوة والتوقيتات: mp3quran.net</a>
-        <a href="https://alquran.cloud" target="_blank" rel="noreferrer">التفسير وصفحات المصحف: alquran.cloud</a>
-      </footer>
     </div>
   );
 }
