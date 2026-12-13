@@ -533,3 +533,84 @@
 [data-design='6'] .ayah__marker {
   font-size: 0.62em;
 }
+
+[data-design='6'] .topbar {
+  direction: rtl;
+}
+
+[data-design='6'] .topbar__date {
+  min-width: 84px;
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 11.5px;
+  text-align: right;
+  white-space: nowrap;
+}
+
+[data-design='6'] .topbar__back {
+  min-width: 84px;
+  color: #fff;
+}
+
+[data-design='6'] .topbar__spacer {
+  min-width: 84px;
+}
+
+/* the tab bar runs the full width, no card */
+[data-design='6'] .nav {
+  border-radius: 0;
+  box-shadow: none;
+  border-inline: 0;
+}
+
+/* the surah's page number, as the reference shows it */
+[data-design='6'] .row__page {
+  min-width: 34px;
+  color: var(--accent);
+  font-size: 12.5px;
+  text-align: left;
+}
+
+[data-design='6'] .row.is-current .row__name {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+[data-design='6'] .resume {
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid #e4ddcb;
+  border-radius: 10px;
+  background: #fdfcf9;
+}
+
+[data-design='6'] .resume .group {
+  border-block: 0;
+  border-bottom: 1px solid #ece6da;
+}
+
+[data-design='6'] .resume__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 12px 14px;
+  border: 0;
+  background: transparent;
+  text-align: right;
+}
+
+[data-design='6'] .resume__page {
+  color: var(--accent);
+  font-size: 13px;
+}
+
+[data-design='6'] .drawer__filter {
+  width: calc(100% - 28px);
+  margin: 12px 14px 6px;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--ink);
+}
