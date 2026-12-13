@@ -1246,10 +1246,6 @@ a {
   transition: transform 240ms cubic-bezier(.22,.61,.36,1), opacity 240ms linear;
 }
 
-.page--drag {
-  will-change: transform;
-}
-
 .choice {
   display: inline-flex;
   border: 1px solid var(--line);
@@ -1273,11 +1269,9 @@ a {
 @keyframes page-in {
   from {
     transform: translateX(-16px);
-    opacity: 0.55;
   }
   to {
     transform: none;
-    opacity: 1;
   }
 }
 
@@ -1291,12 +1285,24 @@ a {
   }
 }
 
+/*
+ * The only thing drawn on the moving page is a hairline on its leading edge, painted
+ * once when the drag starts. No shadow, no filter, no opacity: those repaint per frame.
+ */
 .page--drag {
   transition: none;
   cursor: grabbing;
-  box-shadow: -46px 34px 70px -56px rgba(40, 30, 10, 0.95), 0 40px 70px -55px rgba(60, 45, 20, 0.7);
   user-select: none;
   -webkit-user-select: none;
+}
+
+.page--drag::after {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  inset-inline: -1px;
+  border-inline: 1px solid var(--line);
+  pointer-events: none;
 }
 
 .page--leaving {
@@ -2020,14 +2026,29 @@ html.is-reading body {
   --fit: 22;
 }
 
-/* the page being turned to waits off to the side, measured before it is seen */
+/*
+ * The neighbours sit fully painted behind the page (not off to the side), so the
+ * browser has already rasterised their text before a finger touches the screen.
+ * A drag then moves bitmaps: transform only, no layout, no text paint.
+ */
 .rtext__layer {
   position: absolute;
   inset: 0;
+  z-index: 1;
   overflow: hidden;
   padding: 4px 12px;
-  will-change: transform;
   pointer-events: none;
+  transform: translateZ(0);
+  will-change: transform;
+  backface-visibility: hidden;
+}
+
+.rtext > .page {
+  position: relative;
+  z-index: 2;
+  transform: translateZ(0);
+  will-change: transform;
+  backface-visibility: hidden;
 }
 
 .rtext__layer .page {
@@ -2219,7 +2240,9 @@ html.is-reading body {
   max-width: 760px;
   margin: 0 auto;
   padding: 0;
-  background: none;
+  /* opaque on purpose: the neighbours are painted behind this page and must not
+     show through, and an opaque page still lets the browser keep their bitmaps */
+  background: var(--page);
   border: 0;
   border-radius: 0;
   box-shadow: none;
@@ -2229,11 +2252,6 @@ html.is-reading body {
   display: none;
 }
 
-
-[data-design='1'] .reading .page--drag,
-[data-design='1'] .reading .page--leaving {
-  box-shadow: -30px 0 40px -34px rgba(40, 30, 10, 0.7);
-}
 
 [data-design='1'] .reading .ayat {
   zoom: 1;

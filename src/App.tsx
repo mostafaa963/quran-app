@@ -25,13 +25,9 @@ import { arabicNumber } from './lib/timings';
 import type { SurahEntry } from './data/types';
 import { useReader } from './state/useReader';
 
-type Turn = {
-  dir: 1 | -1;
-  target: number;
-  view: PageView | null;
-  offset: number;
-  phase: 'follow' | 'settle' | 'back';
-};
+type Ghost = { page: number; view: PageView } | null;
+
+type Anim = { dir: 1 | -1; phase: 'settle' | 'back' };
 
 type TurnStyle = 'slide' | 'none';
 
@@ -135,12 +131,18 @@ export default function App() {
   const dragRef = useRef<{ x: number; y: number; dx: number; active: boolean } | null>(null);
   const viewCache = useRef(new Map<number, PageView>());
   const fitCache = useRef(new Map<string, number>());
-  const incomingRef = useRef<HTMLDivElement | null>(null);
+  const prevLayerRef = useRef<HTMLDivElement | null>(null);
+  const nextLayerRef = useRef<HTMLDivElement | null>(null);
   const pageElRef = useRef<HTMLElement | null>(null);
+  const framesRef = useRef<number[]>([]);
+  const instantRef = useRef(false);
+  const followRef = useRef<{ dir: 1 | -1; ready: boolean } | null>(null);
   const offsetRef = useRef(0);
   const lastMoveRef = useRef<{ t: number; x: number; v: number }>({ t: 0, x: 0, v: 0 });
   const fromTurn = useRef(false);
-  const [turn, setTurn] = useState<Turn | null>(null);
+  const [ghostPrev, setGhostPrev] = useState<Ghost>(null);
+  const [ghostNext, setGhostNext] = useState<Ghost>(null);
+  const [anim, setAnim] = useState<Anim | null>(null);
   const [animateIn, setAnimateIn] = useState(false);
   const [fontEpoch, setFontEpoch] = useState(0);
   const [turnStyle, setTurnStyle] = useState<TurnStyle>(() => {
@@ -354,17 +356,22 @@ export default function App() {
     return reader.tafsir.ayahs.find((ayah) => ayah.ayah === reader.selectedAyah)?.text ?? null;
   }, [reader.tafsir, reader.selectedAyah]);
 
-  /** the page follows the finger without a React render per frame */
+  /**
+   * The page follows the finger by moving two already-painted layers. Nothing is
+   * measured, laid out or repainted per frame: the text bitmaps are simply
+   * composited at a new offset, which is what keeps a cheap phone smooth.
+   */
   function applyFollow(dx: number, dir: 1 | -1): void {
     const page = pageElRef.current;
     if (page !== null) {
+      page.classList.add('page--drag');
       page.style.transition = 'none';
-      page.style.transform = `translateX(${dx}px)`;
+      page.style.transform = `translate3d(${dx}px,0,0)`;
     }
-    const layer = incomingRef.current;
+    const layer = dir > 0 ? nextLayerRef.current : prevLayerRef.current;
     if (layer !== null) {
       layer.style.transition = 'none';
-      layer.style.transform = `translateX(calc(${dx}px - ${dir * 100}%))`;
+      layer.style.transform = `translate3d(calc(${dx}px - ${dir * 100}%),0,0)`;
     }
   }
 
@@ -372,24 +379,22 @@ export default function App() {
     return textRef.current?.clientWidth ?? window.innerWidth;
   }
 
-  /** the page a turn would land on, with its text if it has already been warmed */
-  function preview(dir: 1 | -1): { target: number; view: PageView | null } | null {
-    const target = page + dir;
-    if (target < 1 || target > pageCount) return null;
-    const cached = viewCache.current.get(target) ?? null;
-    if (cached === null) {
-      fetchPage(target)
-        .then((next) => viewCache.current.set(target, next))
-        .catch(() => undefined);
+  /** put the layers back where the finger is not: no transition, no leftover offset */
+  function resetLayers(): void {
+    for (const node of [pageElRef.current, prevLayerRef.current, nextLayerRef.current]) {
+      if (node === null) continue;
+      node.classList.remove('page--drag');
+      node.style.transition = 'none';
+      node.style.transform = '';
     }
-    return { target, view: cached };
   }
 
   function commit(target: number): void {
     fromTurn.current = true;
     setShowTafsir(false);
     setShowPlayer(false);
-    setTurn(null);
+    setAnim(null);
+    resetLayers();
     setPage(target);
     // the page that slid in is already in hand: show it in the same frame, so the old page never comes back
     const cached = viewCache.current.get(target);
@@ -403,29 +408,28 @@ export default function App() {
 
   function slideTo(target: number, dir: 1 | -1): void {
     if (target === page) return;
-    const cached = viewCache.current.get(target) ?? null;
     setShowTafsir(false);
     setShowPlayer(false);
-    if (cached === null || turnStyle === 'none') {
+    const ghost = dir > 0 ? ghostNext : ghostPrev;
+    const ready = ghost !== null && ghost.page === target;
+    if (!ready || turnStyle === 'none') {
       commit(target);
       return;
     }
-    setTurn({ dir, target, view: cached, offset: dir * pageWidth(), phase: 'settle' });
+    setAnim({ dir, phase: 'settle' });
     window.setTimeout(() => commit(target), 190);
   }
 
   function turnPage(delta: number): void {
-    if (turn !== null) return;
+    if (anim !== null) return;
     const dir: 1 | -1 = delta > 0 ? 1 : -1;
-    const next = preview(dir);
-    if (next === null) return;
-    slideTo(next.target, dir);
+    slideTo(page + dir, dir);
   }
 
-  /* the page follows the finger, and the next page waits underneath it */
+  /* the page follows the finger; the neighbour is already painted underneath it */
   function onPointerDown(event: React.PointerEvent<HTMLElement>): void {
     if (event.pointerType === 'mouse' && event.button !== 0) return;
-    if (turn !== null) return;
+    if (anim !== null) return;
     dragRef.current = { x: event.clientX, y: event.clientY, dx: 0, active: false };
     lastMoveRef.current = { t: performance.now(), x: event.clientX, v: 0 };
   }
@@ -441,6 +445,7 @@ export default function App() {
       event.currentTarget.setPointerCapture?.(event.pointerId);
       window.getSelection()?.removeAllRanges();
       document.body.style.userSelect = 'none';
+      startFrames();
     }
     start.dx = dx;
     const dir: 1 | -1 = dx > 0 ? 1 : -1;
@@ -450,50 +455,64 @@ export default function App() {
       lastMoveRef.current = { t: now, x: event.clientX, v: (event.clientX - lastMoveRef.current.x) / gap };
     }
     offsetRef.current = dx;
-    if (turn !== null && turn.dir === dir && turn.target === page + dir) {
-      applyFollow(dx, dir);
-      return;
-    }
-    const next = preview(dir);
-    setTurn({
-      dir,
-      target: next?.target ?? page,
-      view: next?.view ?? null,
-      offset: dx,
-      phase: 'follow',
-    });
+    const ghost = dir > 0 ? ghostNext : ghostPrev;
+    const ready = ghost !== null && ghost.page === page + dir;
+    followRef.current = { dir, ready };
+    if (ready) applyFollow(dx, dir);
   }
 
-  useLayoutEffect(() => {
-    if (turn === null || turn.phase !== 'follow') return;
-    applyFollow(offsetRef.current, turn.dir);
-  }, [turn?.dir, turn?.target, turn?.view]);
+  /** sample the real frame cadence while the finger is down */
+  function startFrames(): void {
+    framesRef.current = [];
+    const tick = (time: number): void => {
+      const list = framesRef.current;
+      list.push(time);
+      if (dragRef.current !== null && list.length < 240) window.requestAnimationFrame(tick);
+    };
+    window.requestAnimationFrame(tick);
+  }
+
+  /** a phone that cannot hold the frames gets an instant turn instead of a stutter */
+  function framesAreSlow(): boolean {
+    const list = framesRef.current;
+    if (list.length < 5) return false;
+    const gaps = list.slice(1).map((t, i) => t - (list[i] ?? t)).sort((a, b) => a - b);
+    const p95 = gaps[Math.min(gaps.length - 1, Math.floor(gaps.length * 0.95))] ?? 0;
+    return p95 > 45;
+  }
 
   function endDrag(): void {
     const start = dragRef.current;
     dragRef.current = null;
     document.body.style.userSelect = '';
+    const follow = followRef.current;
+    followRef.current = null;
     if (start === null || !start.active) {
-      if (turn !== null) setTurn(null);
+      resetLayers();
       return;
     }
-    if (turn === null) return;
     const dx = start.dx;
-    const moved = turn.target !== page;
+    const dir: 1 | -1 = dx > 0 ? 1 : -1;
+    const ready = follow !== null && follow.dir === dir && follow.ready;
     const speed = Math.abs(lastMoveRef.current.v);
     const flicked = speed > 0.35 && Math.abs(dx) > 18;
-    if (moved && (Math.abs(dx) > 48 || flicked)) {
-      const target = turn.target;
-      if (turn.view === null || turnStyle === 'none') {
-        commit(target);
+    if (ready && (Math.abs(dx) > 48 || flicked)) {
+      const slow = framesAreSlow();
+      if (slow) instantRef.current = true;
+      if (turnStyle === 'none' || instantRef.current) {
+        commit(page + dir);
         return;
       }
-      setTurn({ ...turn, offset: turn.dir * pageWidth(), phase: 'settle' });
-      window.setTimeout(() => commit(target), 190);
-    } else {
-      setTurn({ ...turn, offset: 0, phase: 'back' });
-      window.setTimeout(() => setTurn(null), 230);
+      setAnim({ dir, phase: 'settle' });
+      window.setTimeout(() => commit(page + dir), 190);
+      return;
     }
+    if (!ready) {
+      resetLayers();
+      return;
+    }
+    setAnim({ dir, phase: 'back' });
+    window.setTimeout(() => resetLayers(), 230);
   }
 
   function openSurah(surah: number): void {
@@ -569,13 +588,110 @@ export default function App() {
     return () => observer.disconnect();
   }, [nav, view, tajweedOn, scale, showTafsir, showPlayer, fontEpoch]);
 
-  // the page sliding in is measured while it is still off to the side
+  // both neighbours are rendered and fitted while the reader is idle, so a drag never
+  // waits for a fetch, a render or a measurement
+  useEffect(() => {
+    if (nav !== 'mushaf' || view === null) return;
+    let alive = true;
+    const wanted = [page - 1, page + 1].filter((n) => n >= 1 && n <= pageCount);
+    const load = (): void => {
+      Promise.all(
+        wanted.map((n) => {
+          const cached = viewCache.current.get(n);
+          if (cached !== undefined) return Promise.resolve(cached);
+          return fetchPage(n)
+            .then((next) => {
+              viewCache.current.set(n, next);
+              return next;
+            })
+            .catch(() => null);
+        }),
+      )
+        .then((views) => {
+          if (!alive) return;
+          const at = (n: number): PageView | null => {
+            const index = wanted.indexOf(n);
+            const found = index >= 0 ? views[index] : null;
+            return found ?? null;
+          };
+          const prevView = at(page - 1);
+          const nextView = at(page + 1);
+          setGhostPrev(prevView === null ? null : { page: page - 1, view: prevView });
+          setGhostNext(nextView === null ? null : { page: page + 1, view: nextView });
+        })
+        .catch(() => undefined);
+    };
+    // the new neighbours are built after the turn has landed: rebuilding three pages
+    // inside the same frame as the commit is what made the next swipe feel late
+    const later = window.setTimeout(() => {
+      idle = window.requestIdleCallback?.(load, { timeout: 600 }) ?? window.setTimeout(load, 80);
+    }, 320);
+    let idle: number | undefined;
+    return () => {
+      alive = false;
+      window.clearTimeout(later);
+      if (idle !== undefined) {
+        window.cancelIdleCallback?.(idle);
+        window.clearTimeout(idle);
+      }
+    };
+  }, [nav, view, page, pageCount]);
+
+  // the neighbours are measured once, off screen, while the page is idle
+  useEffect(() => {
+    if (nav !== 'mushaf') return;
+    const fit = (): void => {
+      const pairs: Array<[HTMLDivElement | null, Ghost]> = [
+        [prevLayerRef.current, ghostPrev],
+        [nextLayerRef.current, ghostNext],
+      ];
+      for (const [node, ghost] of pairs) {
+        if (node === null || ghost === null) continue;
+        fitInto(node, fitKey(ghost.page, node));
+      }
+    };
+    const idle = window.requestIdleCallback?.(fit, { timeout: 300 }) ?? window.setTimeout(fit, 40);
+    // a layer that is fully covered may not be rasterised yet: nudge it into view for
+    // two frames while the reader is idle, so the first finger drag has bitmaps ready
+    const warm = window.setTimeout(() => {
+      if (dragRef.current !== null) return;
+      const nodes = [prevLayerRef.current, nextLayerRef.current].filter((n): n is HTMLDivElement => n !== null);
+      for (const node of nodes) {
+        node.style.transition = 'none';
+        node.style.transform = 'translate3d(-1px,0,0)';
+      }
+      window.requestAnimationFrame(() => {
+        window.requestAnimationFrame(() => {
+          if (dragRef.current !== null) return;
+          for (const node of nodes) node.style.transform = '';
+        });
+      });
+    }, 260);
+    return () => {
+      window.cancelIdleCallback?.(idle);
+      window.clearTimeout(idle);
+      window.clearTimeout(warm);
+    };
+  }, [nav, ghostPrev, ghostNext, tajweedOn, scale, fontEpoch]);
+
+  // the release: the two layers glide to their resting places, still without repainting
   useLayoutEffect(() => {
-    if (nav !== 'mushaf' || turn === null || turn.view === null) return;
-    const layer = incomingRef.current;
-    if (layer === null) return;
-    fitInto(layer, fitKey(turn.target, layer));
-  }, [nav, turn?.target, turn?.view, tajweedOn, scale, showTafsir, showPlayer, fontEpoch]);
+    const pageNode = pageElRef.current;
+    if (anim === null) {
+      resetLayers();
+      return;
+    }
+    const layer = anim.dir > 0 ? nextLayerRef.current : prevLayerRef.current;
+    const glide = 'transform 170ms cubic-bezier(.22,.61,.36,1)';
+    if (pageNode !== null) {
+      pageNode.style.transition = glide;
+      pageNode.style.transform = `translate3d(${anim.phase === 'settle' ? anim.dir * pageWidth() : 0}px,0,0)`;
+    }
+    if (layer !== null) {
+      layer.style.transition = glide;
+      layer.style.transform = `translate3d(${anim.phase === 'settle' ? 0 : -anim.dir * pageWidth()}px,0,0)`;
+    }
+  }, [anim]);
 
   useLayoutEffect(() => {
     if (nav !== 'mushaf' || view === null) return;
@@ -752,39 +868,24 @@ export default function App() {
         </header>
 
         <main className="rtext" ref={textRef}>
-          {turn !== null && turn.view !== null && turnStyle === 'slide' && (
-            <div
-              className="rtext__layer"
-              ref={incomingRef}
-              aria-hidden="true"
-              style={
-                turn.phase === 'follow'
-                  ? undefined
-                  : {
-                      transform: `translateX(${turn.phase === 'settle' ? 0 : -turn.dir * 100}%)`,
-                      transition: 'transform 170ms cubic-bezier(.22,.61,.36,1)',
-                    }
-              }
-            >
-              <article className="page">{renderBody(turn.view, 'ghost-', false)}</article>
+          {ghostPrev !== null && (
+            <div className="rtext__layer rtext__layer--prev" ref={prevLayerRef} aria-hidden="true">
+              <article className="page">{renderBody(ghostPrev.view, 'ghost-prev-', false)}</article>
+            </div>
+          )}
+          {ghostNext !== null && (
+            <div className="rtext__layer rtext__layer--next" ref={nextLayerRef} aria-hidden="true">
+              <article className="page">{renderBody(ghostNext.view, 'ghost-next-', false)}</article>
             </div>
           )}
           <article
-            className={`page${turn !== null && turn.phase === 'follow' ? ' page--drag' : ''}${animateIn ? ' page--enter' : ''}`}
+            className={`page${animateIn ? ' page--enter' : ''}`}
             aria-label="نص الصفحة"
             onPointerDown={onPointerDown}
             onPointerMove={onPointerMove}
             onPointerUp={endDrag}
             onPointerCancel={endDrag}
             ref={pageElRef}
-            style={
-              turn === null || turnStyle !== 'slide' || turn.phase === 'follow'
-                ? undefined
-                : {
-                    transform: `translateX(${turn.phase === 'settle' ? turn.dir * pageWidth() : 0}px)`,
-                    transition: 'transform 170ms cubic-bezier(.22,.61,.36,1)',
-                  }
-            }
           >
             {view === null && <p className="page__loading">جارٍ تحضير الصفحة…</p>}
             {view !== null && renderBody(view, 'ayah-', true)}
