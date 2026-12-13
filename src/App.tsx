@@ -563,12 +563,15 @@ export default function App() {
       host.style.setProperty('--fit', String(known));
       return;
     }
+    // the page now owns the reader box, so the text is measured against the page
+    // itself: scrollHeight still reports content that overflow is hiding
+    const box = host.querySelector<HTMLElement>('.page') ?? host;
     let low = 15;
     let high = Math.round(30 * scale);
     while (low < high) {
       const mid = Math.ceil((low + high) / 2);
       host.style.setProperty('--fit', String(mid));
-      if (host.scrollHeight <= host.clientHeight + 1) low = mid;
+      if (box.scrollHeight <= box.clientHeight + 1) low = mid;
       else high = mid - 1;
     }
     host.style.setProperty('--fit', String(low));
@@ -645,9 +648,12 @@ export default function App() {
         [prevLayerRef.current, ghostPrev],
         [nextLayerRef.current, ghostNext],
       ];
+      // measured against the reader's own box, so a neighbour is always set at the
+      // same size as the page it will replace
+      const box = textRef.current;
       for (const [node, ghost] of pairs) {
-        if (node === null || ghost === null) continue;
-        fitInto(node, fitKey(ghost.page, node));
+        if (node === null || ghost === null || box === null) continue;
+        fitInto(node, fitKey(ghost.page, box));
       }
     };
     const idle = window.requestIdleCallback?.(fit, { timeout: 300 }) ?? window.setTimeout(fit, 40);
