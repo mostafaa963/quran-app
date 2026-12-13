@@ -1250,14 +1250,6 @@ a {
   will-change: transform;
 }
 
-/* the page folds away from its spine, and the fold carries its own shadow */
-.page__shade {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  border-radius: 4px;
-}
-
 .choice {
   display: inline-flex;
   border: 1px solid var(--line);
@@ -2025,8 +2017,6 @@ html.is-reading body {
 
 .rtext {
   position: relative;
-  perspective: 1600px;
-  perspective-origin: 50% 45%;
   flex: 1;
   min-height: 0;
   overflow-y: auto;
@@ -2203,13 +2193,6 @@ html.is-reading body {
   display: none;
 }
 
-/* a folding page has to be opaque, or the page underneath reads through it */
-[data-design='1'] .reading .page--curl {
-  background: var(--page);
-  box-shadow: -22px 0 34px -26px rgba(56, 42, 18, 0.55);
-  border-radius: 3px;
-}
-
 
 [data-design='1'] .reading .page--drag,
 [data-design='1'] .reading .page--leaving {
@@ -2356,49 +2339,4 @@ html.is-reading body {
   color: #4b6b3a;
 }
 
-/* ---------- bottom tab bar ---------- */
-.app--screen {
-  padding-bottom: 68px;
-}
 
-.tabbar {
-  position: fixed;
-  inset-inline: 0;
-  bottom: 0;
-  z-index: 20;
-  display: grid;
-  grid-template-columns: repeat(6, 1fr);
-  gap: 2px;
-  padding: 6px 4px calc(6px + env(safe-area-inset-bottom, 0px));
-  background: var(--surface);
-  border-top: 1px solid var(--line);
-  box-shadow: 0 -10px 24px -22px rgba(56, 42, 18, 0.6);
-}
-
-.tabbar__item {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 3px;
-  padding: 4px 0 2px;
-  min-width: 0;
-  background: none;
-  border: 0;
-  color: var(--muted);
-  font-size: 9.5px;
-  line-height: 1.2;
-  white-space: nowrap;
-}
-
-.tabbar__item svg {
-  width: 20px;
-  height: 20px;
-}
-
-.tabbar__item.is-on {
-  color: #6d4f18;
-}
-
-.tabbar__item.is-on .tabbar__label {
-  font-weight: 600;
-}
