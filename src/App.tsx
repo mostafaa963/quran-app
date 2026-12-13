@@ -24,7 +24,7 @@ import {
 import { arabicNumber } from './lib/timings';
 import type { SurahEntry } from './data/types';
 import { useReader } from './state/useReader';
-import { watchFrames } from './lib/perf';
+import { recordTurn, watchFrames } from './lib/perf';
 
 type Ghost = { page: number; view: PageView } | null;
 
@@ -42,8 +42,9 @@ const TAJWEED_KEY = 'quran.tajweed';
 // The reader's box the mushaf was measured in, and the one type size that lets the
 // densest page of all 604 keep the fifteen-line grid. Nothing per page.
 const REF_WIDTH = 364;
-const REF_HEIGHT = 738;
 const BASE_FIT = 19.6;
+const MIN_SCALE = 0.8;
+const MAX_SCALE = 2;
 
 function resolveDesign(): 1 | 2 | 3 | 4 | 5 {
   try {
@@ -126,7 +127,13 @@ export default function App() {
   const [last, setLast] = useState<LastRead | null>(() => load<LastRead | null>(KEYS.last, null));
   const [recent, setRecent] = useState<string[]>(() => load<string[]>(KEYS.recent, []));
   const [reciterCode, setReciterCode] = useState(RECITER.code);
-  const [scale, setScale] = useState<number>(() => load<number>(KEYS.scale, 1));
+  // the type size slider is capped so the densest page still sits on the screen:
+  // a stored value from an older build is pulled back into the range on load
+  const [scale, setScale] = useState<number>(() => {
+    const stored = load<number>(KEYS.scale, 1);
+    if (!Number.isFinite(stored)) return 1;
+    return Math.min(MAX_SCALE, Math.max(MIN_SCALE, stored));
+  });
   const [shareNote, setShareNote] = useState('');
   const [audioNote, setAudioNote] = useState(false);
   const textRef = useRef<HTMLElement | null>(null);
@@ -227,6 +234,7 @@ export default function App() {
       const first = cached.blocks[0];
       if (first !== undefined) setAudioSurah(first.surah.number);
       window.scrollTo({ top: 0 });
+      if (textRef.current !== null) textRef.current.scrollTop = 0;
       return () => {
         cancelled = true;
       };
@@ -386,6 +394,22 @@ export default function App() {
     return textRef.current?.clientWidth ?? window.innerWidth;
   }
 
+  function showSnapshot(dir: 1 | -1): void {
+    const box = textRef.current;
+    if (box !== null) box.scrollTop = 0;
+    const layer = dir > 0 ? nextLayerRef.current : prevLayerRef.current;
+    if (layer === null) return;
+    layer.style.transition = 'none';
+    layer.style.transform = '';
+    layer.style.zIndex = '3';
+  }
+
+  useLayoutEffect(() => {
+    for (const node of [prevLayerRef.current, nextLayerRef.current]) {
+      if (node !== null) node.style.zIndex = '';
+    }
+  }, [page]);
+
   /** put the layers back where the finger is not: no transition, no leftover offset */
   function resetLayers(): void {
     for (const node of [pageElRef.current, prevLayerRef.current, nextLayerRef.current]) {
@@ -410,6 +434,7 @@ export default function App() {
       const first = cached.blocks[0];
       if (first !== undefined) setAudioSurah(first.surah.number);
       window.scrollTo({ top: 0 });
+      if (textRef.current !== null) textRef.current.scrollTop = 0;
     }
   }
 
@@ -509,7 +534,12 @@ export default function App() {
     const pass = target >= 1 && target <= pageCount && (Math.abs(dx) > 48 || flicked);
     if (pass) {
       if (turnStyle === 'none' || !ready || instantRef.current) {
-        commit(target);
+        const started = performance.now();
+        showSnapshot(dir);
+        window.requestAnimationFrame(() => {
+          recordTurn(performance.now() - started);
+          window.setTimeout(() => commit(target), 0);
+        });
         return;
       }
       setAnim({ dir, phase: 'settle' });
@@ -575,8 +605,7 @@ export default function App() {
       const pageEl = box.querySelector<HTMLElement>('.page') ?? box;
       if (pageEl.clientWidth < 80 || pageEl.clientHeight < 80) return;
       const widthScale = pageEl.clientWidth / REF_WIDTH;
-      const heightScale = Math.min(1, pageEl.clientHeight / REF_HEIGHT);
-      box.style.setProperty('--fit', (BASE_FIT * scale * widthScale * heightScale).toFixed(2));
+      box.style.setProperty('--fit', (BASE_FIT * scale * widthScale).toFixed(2));
       // a reader who asks for bigger text gets a scrollable page, never clipped words
       window.requestAnimationFrame(() => {
         const ay = pageEl.querySelector<HTMLElement>('.ayat');
@@ -595,7 +624,7 @@ export default function App() {
   // both neighbours are rendered and fitted while the reader is idle, so a drag never
   // waits for a fetch, a render or a measurement
   useEffect(() => {
-    if (nav !== 'mushaf' || view === null || turnStyle !== 'slide') {
+    if (nav !== 'mushaf' || view === null) {
       setGhostPrev(null);
       setGhostNext(null);
       return;
@@ -860,12 +889,12 @@ export default function App() {
         </header>
 
         <main className="rtext" ref={textRef}>
-          {turnStyle === 'slide' && ghostPrev !== null && (
+          {ghostPrev !== null && (
             <div className="rtext__layer rtext__layer--prev" ref={prevLayerRef} aria-hidden="true">
               <article className="page">{renderBody(ghostPrev.view, 'ghost-prev-', false)}</article>
             </div>
           )}
-          {turnStyle === 'slide' && ghostNext !== null && (
+          {ghostNext !== null && (
             <div className="rtext__layer rtext__layer--next" ref={nextLayerRef} aria-hidden="true">
               <article className="page">{renderBody(ghostNext.view, 'ghost-next-', false)}</article>
             </div>

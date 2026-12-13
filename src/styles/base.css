@@ -2238,11 +2238,10 @@ html.is-reading body {
 }
 
 [data-design='1'] .reading .page {
-  touch-action: none;
-  /* the page owns the whole reader box, so its paper hides the neighbour painted
-     behind it all the way down to the strip */
-  height: 100%;
-  overflow: hidden;
+  /* vertical pans scroll the page, horizontal pans are the page turn: two axes,
+     no fight. The paper still covers the whole reader box. */
+  touch-action: pan-y;
+  min-height: 100%;
   max-width: 760px;
   margin: 0 auto;
   padding: 0;

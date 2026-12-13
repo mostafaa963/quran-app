@@ -175,6 +175,9 @@ export function SettingsScreen(props: SettingsScreenProps) {
             فريمات الجهاز (مللي): <bdi dir="ltr">p50 {stats.p50} · p95 {stats.p95} · max {stats.worst}</bdi> ·{' '}
             <bdi dir="ltr">{stats.fps} fps</bdi>
           </p>
+          <p className="about__stamp">
+            زمن التقليبة (مللي): <bdi dir="ltr">p50 {stats.turnP50} · p95 {stats.turnP95}</bdi>
+          </p>
           <p>المصحف برواية حفص عن عاصم. النص والتلاوة والتوقيتات من mp3quran.net. التفسير والتجويد الملوّن وصفحات المصحف من alquran.cloud. النص والتفسير يشتغلوا من غير نت، والتلاوة محتاجة اتصال.</p>
         </div>
       </div>
