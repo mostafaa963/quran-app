@@ -9,6 +9,8 @@
 export interface LayoutWord {
   /** the word as printed, diacritics included */
   t: string;
+  /** the same word as the print's own page font draws it (glyph codes) */
+  c: string;
   /** "word", or "end" for the ayah number rosette */
   k: 'word' | 'end';
   /** verse key, e.g. 3:1 */
