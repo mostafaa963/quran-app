@@ -721,3 +721,11 @@
 [data-design='6'] .pline__band-side {
   color: #6d6553;
 }
+
+[data-design='6'] .pline--basmala {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.15em;
+  color: var(--ink);
+}

@@ -1020,12 +1020,12 @@ export default function App() {
         <main className="rtext" ref={textRef}>
           {ghostPrev !== null && (
             <div className="rtext__layer rtext__layer--prev" ref={prevLayerRef} aria-hidden="true">
-              <article className="page">{useLines ? <PageLines page={ghostPrev.view.page} onPick={() => undefined} band={bandFor} /> : renderBody(ghostPrev.view, 'ghost-prev-', false)}</article>
+              <article className="page">{useLines ? <PageLines page={ghostPrev.view.page} onPick={() => undefined} band={bandFor} basmala={basmala} /> : renderBody(ghostPrev.view, 'ghost-prev-', false)}</article>
             </div>
           )}
           {ghostNext !== null && (
             <div className="rtext__layer rtext__layer--next" ref={nextLayerRef} aria-hidden="true">
-              <article className="page">{useLines ? <PageLines page={ghostNext.view.page} onPick={() => undefined} band={bandFor} /> : renderBody(ghostNext.view, 'ghost-next-', false)}</article>
+              <article className="page">{useLines ? <PageLines page={ghostNext.view.page} onPick={() => undefined} band={bandFor} basmala={basmala} /> : renderBody(ghostNext.view, 'ghost-next-', false)}</article>
             </div>
           )}
           <article
@@ -1040,7 +1040,7 @@ export default function App() {
             {view === null && <p className="page__loading">جارٍ تحضير الصفحة…</p>}
             {view !== null &&
               (useLines ? (
-                <PageLines page={view.page} onPick={pickVerse} band={bandFor} />
+                <PageLines page={view.page} onPick={pickVerse} band={bandFor} basmala={basmala} />
               ) : (
                 renderBody(view, 'ayah-', true)
               ))}

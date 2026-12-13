@@ -12,13 +12,15 @@ interface PageLinesProps {
   onPick: (verseKey: string) => void;
   /** a surah's printed band, for the empty lines the print leaves above its first ayah */
   band: (surahNumber: number) => SurahHeading | null;
+  /** the basmala as printed, shown on the line under a surah's band */
+  basmala: string;
 }
 
 /**
  * A page drawn as the print draws it: fifteen fixed lines, each word in its place.
  * The line boxes are equal so the page fills its box exactly, whatever the page holds.
  */
-export function PageLines({ page, onPick, band }: PageLinesProps) {
+export function PageLines({ page, onPick, band, basmala }: PageLinesProps) {
   const [lines, setLines] = useState<LayoutLine[] | null>(null);
 
   useEffect(() => {
@@ -47,6 +49,7 @@ export function PageLines({ page, onPick, band }: PageLinesProps) {
     if (first !== undefined && first.s.endsWith(':1')) starts.set(line.line, Number(first.s.split(':')[0]));
   }
   const rows: { row: number; line?: LayoutLine; surah?: number }[] = [];
+  const basmalaRows = new Set<number>();
   for (let row = 1; row <= LINES_PER_PAGE; row += 1) {
     const line = byLine.get(row);
     if (line !== undefined) {
@@ -54,14 +57,31 @@ export function PageLines({ page, onPick, band }: PageLinesProps) {
       continue;
     }
     const nextStart = [...starts.keys()].filter((at) => at > row).sort((a, b) => a - b)[0];
-    // one band per gap: the first empty line of a run of empty lines carries it
+    // one band per gap: the first empty line of a run carries it, the next the basmala
     const firstOfRun = row === 1 || byLine.has(row - 1);
-    rows.push({ row, surah: nextStart === undefined || !firstOfRun ? undefined : starts.get(nextStart) });
+    const surahNumber = nextStart === undefined || !firstOfRun ? undefined : starts.get(nextStart);
+    rows.push({ row, surah: surahNumber });
+    if (surahNumber !== undefined && surahNumber !== 9 && surahNumber !== 1) {
+      const free = nextStart === undefined ? LINES_PER_PAGE : nextStart;
+      for (let at = row + 1; at < free; at += 1) {
+        if (!byLine.has(at)) {
+          basmalaRows.add(at);
+          break;
+        }
+      }
+    }
   }
 
   return (
     <div className="plines" aria-label="نص الصفحة">
       {rows.map((slot) => {
+        if (basmalaRows.has(slot.row)) {
+          return (
+            <p className="pline pline--basmala" key={slot.row} style={{ gridRow: slot.row }}>
+              {basmala}
+            </p>
+          );
+        }
         if (slot.line !== undefined) {
           return (
             <p className="pline" key={slot.row} style={{ gridRow: slot.row }}>
