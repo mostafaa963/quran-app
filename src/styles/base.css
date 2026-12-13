@@ -2400,3 +2400,12 @@ html.is-reading body {
 }
 
 
+
+/* the build stamp and this device's own frame numbers */
+.about__stamp {
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.7;
+}

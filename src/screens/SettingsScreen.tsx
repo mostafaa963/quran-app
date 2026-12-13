@@ -1,8 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { RECITERS, TAFSIR_EDITIONS, styleLabel } from '../data/quran';
 import { LEGEND } from '../lib/tajweed';
 import { AudioPanel } from '../components/AudioPanel';
 import type { SurahEntry } from '../data/types';
+import { APP_CODE, APP_VERSION } from '../lib/version';
+import { frameStats, watchFrames, type FrameStats } from '../lib/perf';
 
 interface SettingsScreenProps {
   reciter: string;
@@ -46,6 +48,15 @@ export function SettingsScreen(props: SettingsScreenProps) {
   const rate = props.rate;
   const scale = props.scale;
   const [audioOpen, setAudioOpen] = useState(false);
+  const [stats, setStats] = useState<FrameStats>(() => frameStats());
+
+  // the numbers come from this device, measured while it was running the reader
+  useEffect(() => {
+    watchFrames();
+    const timer = window.setInterval(() => setStats(frameStats()), 1200);
+    return () => window.clearInterval(timer);
+  }, []);
+
   return (
     <section className="panel settings" aria-label="الإعدادات">
       <p className="group">القارئ والتفسير</p>
@@ -156,7 +167,14 @@ export function SettingsScreen(props: SettingsScreenProps) {
         </button>
         {props.shareNote !== '' && <p className="set__note">{props.shareNote}</p>}
         <div className="about">
-          <p className="about__title">معلومات عنا</p>
+          <p className="about__title">معلومات</p>
+          <p className="about__stamp">
+            الإصدار <bdi dir="ltr">{APP_VERSION} ({APP_CODE})</bdi>
+          </p>
+          <p className="about__stamp">
+            فريمات الجهاز (مللي): <bdi dir="ltr">p50 {stats.p50} · p95 {stats.p95} · max {stats.worst}</bdi> ·{' '}
+            <bdi dir="ltr">{stats.fps} fps</bdi>
+          </p>
           <p>المصحف برواية حفص عن عاصم. النص والتلاوة والتوقيتات من mp3quran.net. التفسير والتجويد الملوّن وصفحات المصحف من alquran.cloud. النص والتفسير يشتغلوا من غير نت، والتلاوة محتاجة اتصال.</p>
         </div>
       </div>

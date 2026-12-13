@@ -7,8 +7,15 @@ import react from '@vitejs/plugin-react';
 const env = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env ?? {};
 const apk = env['APK_BUILD'] === '1';
 
+const appVersion = env['APP_VERSION'] ?? '2.2';
+const appCode = env['APP_CODE'] ?? '0';
+
 export default defineConfig({
   base: './',
+  define: {
+    __APP_VERSION__: JSON.stringify(appVersion),
+    __APP_CODE__: JSON.stringify(appCode),
+  },
   plugins: [
     react(),
     {

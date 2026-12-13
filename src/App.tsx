@@ -24,6 +24,7 @@ import {
 import { arabicNumber } from './lib/timings';
 import type { SurahEntry } from './data/types';
 import { useReader } from './state/useReader';
+import { watchFrames } from './lib/perf';
 
 type Ghost = { page: number; view: PageView } | null;
 
@@ -145,9 +146,11 @@ export default function App() {
   const [anim, setAnim] = useState<Anim | null>(null);
   const [animateIn, setAnimateIn] = useState(false);
   const [fontEpoch, setFontEpoch] = useState(0);
+  // instant is the default: a cheap phone cannot repaint a page of text per frame,
+  // so the page does not follow the finger unless the reader asks for it
   const [turnStyle, setTurnStyle] = useState<TurnStyle>(() => {
-    const stored = load<string>('quran.turn', 'slide');
-    return stored === 'none' ? 'none' : 'slide';
+    const stored = load<string>('quran.turn', 'none');
+    return stored === 'slide' ? 'slide' : 'none';
   });
 
     const [query, setQuery] = useState('');
@@ -159,6 +162,7 @@ export default function App() {
 
   useEffect(() => {
     document.documentElement.dataset['design'] = String(DESIGN);
+    watchFrames();
   }, []);
 
   useEffect(() => {
@@ -458,7 +462,7 @@ export default function App() {
     const ghost = dir > 0 ? ghostNext : ghostPrev;
     const ready = ghost !== null && ghost.page === page + dir;
     followRef.current = { dir, ready };
-    if (ready) applyFollow(dx, dir);
+    if (ready && turnStyle === 'slide') applyFollow(dx, dir);
   }
 
   /** sample the real frame cadence while the finger is down */
@@ -493,18 +497,20 @@ export default function App() {
     }
     const dx = start.dx;
     const dir: 1 | -1 = dx > 0 ? 1 : -1;
+    const target = page + dir;
     const ready = follow !== null && follow.dir === dir && follow.ready;
     const speed = Math.abs(lastMoveRef.current.v);
     const flicked = speed > 0.35 && Math.abs(dx) > 18;
-    if (ready && (Math.abs(dx) > 48 || flicked)) {
-      const slow = framesAreSlow();
-      if (slow) instantRef.current = true;
-      if (turnStyle === 'none' || instantRef.current) {
-        commit(page + dir);
+    const slow = framesAreSlow();
+    if (slow) instantRef.current = true;
+    const pass = target >= 1 && target <= pageCount && (Math.abs(dx) > 48 || flicked);
+    if (pass) {
+      if (turnStyle === 'none' || !ready || instantRef.current) {
+        commit(target);
         return;
       }
       setAnim({ dir, phase: 'settle' });
-      window.setTimeout(() => commit(page + dir), 190);
+      window.setTimeout(() => commit(target), 190);
       return;
     }
     if (!ready) {
@@ -594,7 +600,11 @@ export default function App() {
   // both neighbours are rendered and fitted while the reader is idle, so a drag never
   // waits for a fetch, a render or a measurement
   useEffect(() => {
-    if (nav !== 'mushaf' || view === null) return;
+    if (nav !== 'mushaf' || view === null || turnStyle !== 'slide') {
+      setGhostPrev(null);
+      setGhostNext(null);
+      return;
+    }
     let alive = true;
     const wanted = [page - 1, page + 1].filter((n) => n >= 1 && n <= pageCount);
     const load = (): void => {
@@ -638,7 +648,7 @@ export default function App() {
         window.clearTimeout(idle);
       }
     };
-  }, [nav, view, page, pageCount]);
+  }, [nav, view, page, pageCount, turnStyle]);
 
   // the neighbours are measured once, off screen, while the page is idle
   useEffect(() => {
@@ -874,12 +884,12 @@ export default function App() {
         </header>
 
         <main className="rtext" ref={textRef}>
-          {ghostPrev !== null && (
+          {turnStyle === 'slide' && ghostPrev !== null && (
             <div className="rtext__layer rtext__layer--prev" ref={prevLayerRef} aria-hidden="true">
               <article className="page">{renderBody(ghostPrev.view, 'ghost-prev-', false)}</article>
             </div>
           )}
-          {ghostNext !== null && (
+          {turnStyle === 'slide' && ghostNext !== null && (
             <div className="rtext__layer rtext__layer--next" ref={nextLayerRef} aria-hidden="true">
               <article className="page">{renderBody(ghostNext.view, 'ghost-next-', false)}</article>
             </div>
