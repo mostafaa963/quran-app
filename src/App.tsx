@@ -1,8 +1,9 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AyahView } from './components/AyahView';
 import { TafsirCard } from './components/TafsirCard';
 import { PageStrip } from './components/PageStrip';
 import { Player } from './components/Player';
+import { SurahBand } from './components/SurahBand';
 import { IndexScreen } from './screens/IndexScreen';
 import { BookmarksScreen } from './screens/BookmarksScreen';
 import { PrayerScreen } from './screens/PrayerScreen';
@@ -29,81 +30,13 @@ type Turn = {
   target: number;
   view: PageView | null;
   offset: number;
-  angle: number;
   phase: 'follow' | 'settle' | 'back';
 };
 
-type TurnStyle = 'curl' | 'none';
-
-/** how far a page folds at the end of a turn */
-const CURL_MAX = 78;
+type TurnStyle = 'slide' | 'none';
 
 
-type TabId = 'mushaf' | 'index' | 'bookmarks' | 'prayer' | 'search' | 'settings';
 
-const TABS: { id: TabId; label: string; icon: ReactNode }[] = [
-  {
-    id: 'mushaf',
-    label: 'المصحف',
-    icon: (
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5z" />
-        <path d="M20 5.5A1.5 1.5 0 0 0 18.5 4H13v16h5.5A1.5 1.5 0 0 0 20 18.5z" />
-      </svg>
-    ),
-  },
-  {
-    id: 'index',
-    label: 'الفهرس',
-    icon: (
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true">
-        <path d="M4 6h16M4 12h16M4 18h10" />
-      </svg>
-    ),
-  },
-  {
-    id: 'bookmarks',
-    label: 'المرجعيات',
-    icon: (
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" aria-hidden="true">
-        <path d="M6.5 4h11v16l-5.5-4-5.5 4z" />
-      </svg>
-    ),
-  },
-  {
-    id: 'prayer',
-    label: 'الصلاة',
-    icon: (
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <path d="M4 20v-6a8 8 0 0 1 16 0v6" />
-        <path d="M9 20v-4a3 3 0 0 1 6 0v4" />
-        <path d="M3 20h18" />
-      </svg>
-    ),
-  },
-  {
-    id: 'search',
-    label: 'البحث',
-    icon: (
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true">
-        <circle cx="10.5" cy="10.5" r="5.8" />
-        <path d="M15 15l4.6 4.6" />
-      </svg>
-    ),
-  },
-  {
-    id: 'settings',
-    label: 'الإعدادات',
-    icon: (
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true">
-        <path d="M5 7h9M18 7h1M5 12h3M12 12h7M5 17h8M17 17h2" />
-        <circle cx="16" cy="7" r="2" />
-        <circle cx="10" cy="12" r="2" />
-        <circle cx="15" cy="17" r="2" />
-      </svg>
-    ),
-  },
-];
 
 const DESIGN = resolveDesign();
 const PAGE_KEY = 'quran.page';
@@ -207,7 +140,10 @@ export default function App() {
   const [turn, setTurn] = useState<Turn | null>(null);
   const [animateIn, setAnimateIn] = useState(false);
   const [fontEpoch, setFontEpoch] = useState(0);
-  const [turnStyle, setTurnStyle] = useState<TurnStyle>(() => load<TurnStyle>('quran.turn', 'curl'));
+  const [turnStyle, setTurnStyle] = useState<TurnStyle>(() => {
+    const stored = load<string>('quran.turn', 'slide');
+    return stored === 'none' ? 'none' : 'slide';
+  });
 
     const [query, setQuery] = useState('');
   const [searching, setSearching] = useState(false);
@@ -457,8 +393,8 @@ export default function App() {
       commit(target);
       return;
     }
-    setTurn({ dir, target, view: cached, offset: dir * pageWidth(), angle: CURL_MAX, phase: 'settle' });
-    window.setTimeout(() => commit(target), 240);
+    setTurn({ dir, target, view: cached, offset: dir * pageWidth(), phase: 'settle' });
+    window.setTimeout(() => commit(target), 190);
   }
 
   function turnPage(delta: number): void {
@@ -490,9 +426,8 @@ export default function App() {
     }
     start.dx = dx;
     const dir: 1 | -1 = dx > 0 ? 1 : -1;
-    const angle = Math.min(CURL_MAX, (Math.abs(dx) / pageWidth()) * CURL_MAX * 1.4);
     if (turn !== null && turn.dir === dir && turn.target === page + dir) {
-      setTurn({ ...turn, offset: dx, angle, phase: 'follow' });
+      setTurn({ ...turn, offset: dx, phase: 'follow' });
       return;
     }
     const next = preview(dir);
@@ -501,7 +436,6 @@ export default function App() {
       target: next?.target ?? page,
       view: next?.view ?? null,
       offset: dx,
-      angle,
       phase: 'follow',
     });
   }
@@ -523,10 +457,10 @@ export default function App() {
         commit(target);
         return;
       }
-      setTurn({ ...turn, offset: turn.dir * pageWidth(), angle: CURL_MAX, phase: 'settle' });
-      window.setTimeout(() => commit(target), 240);
+      setTurn({ ...turn, offset: turn.dir * pageWidth(), phase: 'settle' });
+      window.setTimeout(() => commit(target), 190);
     } else {
-      setTurn({ ...turn, offset: 0, angle: 0, phase: 'back' });
+      setTurn({ ...turn, offset: 0, phase: 'back' });
       window.setTimeout(() => setTurn(null), 230);
     }
   }
@@ -708,17 +642,11 @@ export default function App() {
       <>
         {starts && b[0] !== undefined && (
           <header className="page__head">
-            <div className="surah-band">
-              <span className="surah-band__side">{b[0].surah.revelation === 'makki' ? 'مكية' : 'مدنية'}</span>
-              <span className="surah-band__name">
-                <span className="surah-band__mark" aria-hidden="true">◆</span>
-                سورة {b[0].surah.name}
-                <span className="surah-band__mark" aria-hidden="true">◆</span>
-              </span>
-              <span className="surah-band__side surah-band__side--count">
-                الآيات {arabicNumber(b[0].surah.ayahCount)}
-              </span>
-            </div>
+            <SurahBand
+              name={b[0].surah.name}
+              revelation={b[0].surah.revelation}
+              ayahCount={b[0].surah.ayahCount}
+            />
             {v.page !== 1 && b[0].surah.number !== 9 && basmala !== '' && (
               <p className="page__basmala">{basmala}</p>
             )}
@@ -793,48 +721,37 @@ export default function App() {
         </header>
 
         <main className="rtext" ref={textRef}>
-          {turn !== null && turn.view !== null && turnStyle === 'curl' && (
-            <div className="rtext__layer" ref={incomingRef} aria-hidden="true">
+          {turn !== null && turn.view !== null && turnStyle === 'slide' && (
+            <div
+              className="rtext__layer"
+              ref={incomingRef}
+              aria-hidden="true"
+              style={{
+                transform: `translateX(calc(${turn.offset}px - ${turn.dir * 100}%))`,
+                transition: turn.phase === 'follow' ? 'none' : 'transform 170ms cubic-bezier(.22,.61,.36,1)',
+              }}
+            >
               <article className="page">{renderBody(turn.view, 'ghost-', false)}</article>
             </div>
           )}
           <article
-            className={`page${turn !== null && turn.phase === 'follow' ? ' page--drag' : ''}${turn !== null && turnStyle === 'curl' ? ' page--curl' : ''}${animateIn ? ' page--enter' : ''}`}
+            className={`page${turn !== null && turn.phase === 'follow' ? ' page--drag' : ''}${animateIn ? ' page--enter' : ''}`}
             aria-label="نص الصفحة"
             onPointerDown={onPointerDown}
             onPointerMove={onPointerMove}
             onPointerUp={endDrag}
             onPointerCancel={endDrag}
             style={
-              turn === null || turnStyle !== 'curl'
+              turn === null || turnStyle !== 'slide'
                 ? undefined
                 : {
-                    transform: `rotateY(${-turn.dir * turn.angle}deg)`,
-                    transformOrigin: turn.dir === 1 ? 'right center' : 'left center',
-                    opacity: 1,
-                    transition:
-                      turn.phase === 'follow'
-                        ? 'none'
-                        : 'transform 240ms cubic-bezier(.2,.7,.3,1)',
+                    transform: `translateX(${turn.offset}px)`,
+                    transition: turn.phase === 'follow' ? 'none' : 'transform 170ms cubic-bezier(.22,.61,.36,1)',
                   }
             }
           >
             {view === null && <p className="page__loading">جارٍ تحضير الصفحة…</p>}
             {view !== null && renderBody(view, 'ayah-', true)}
-            {turn !== null && turnStyle === 'curl' && (
-              <span
-                className="page__shade"
-                aria-hidden="true"
-                style={{
-                  opacity: turn.angle / CURL_MAX,
-                  background:
-                    turn.dir === 1
-                      ? 'linear-gradient(to left, rgba(56, 42, 18, 0.34), rgba(56, 42, 18, 0.06) 42%, transparent 72%)'
-                      : 'linear-gradient(to right, rgba(56, 42, 18, 0.34), rgba(56, 42, 18, 0.06) 42%, transparent 72%)',
-                  transition: turn.phase === 'follow' ? 'none' : 'opacity 240ms linear',
-                }}
-              />
-            )}
           </article>
         </main>
 
@@ -880,6 +797,57 @@ export default function App() {
           <span className="brand__mark" aria-hidden="true">۩</span>
           <span className="brand__name">المصحف</span>
         </div>
+
+        <nav className="nav" aria-label="التنقل">
+          <button
+            type="button"
+            className="nav__item"
+            onClick={() => setNav('mushaf')}
+          >
+            المصحف
+          </button>
+          <button
+            type="button"
+            className={`nav__item${nav === 'index' ? ' is-on' : ''}`}
+            aria-current={nav === 'index' ? 'page' : undefined}
+            onClick={() => setNav('index')}
+          >
+            الفهرس
+          </button>
+          <button
+            type="button"
+            className={`nav__item${nav === 'bookmarks' ? ' is-on' : ''}`}
+            aria-current={nav === 'bookmarks' ? 'page' : undefined}
+            onClick={() => setNav('bookmarks')}
+          >
+            المرجعيات
+          </button>
+          <button
+            type="button"
+            className={`nav__item${nav === 'prayer' ? ' is-on' : ''}`}
+            aria-current={nav === 'prayer' ? 'page' : undefined}
+            onClick={() => setNav('prayer')}
+          >
+            الصلاة
+          </button>
+          <button
+            type="button"
+            className={`nav__item${nav === 'search' ? ' is-on' : ''}`}
+            aria-current={nav === 'search' ? 'page' : undefined}
+            onClick={() => setNav('search')}
+          >
+            البحث
+          </button>
+          <button
+            type="button"
+            className={`nav__item${nav === 'settings' ? ' is-on' : ''}`}
+            aria-current={nav === 'settings' ? 'page' : undefined}
+            onClick={() => setNav('settings')}
+          >
+            الإعدادات
+          </button>
+        </nav>
+
 
 
 
@@ -1005,20 +973,6 @@ export default function App() {
         />
       )}
 
-      <nav className="tabbar" aria-label="التنقل">
-        {TABS.map((tab) => (
-          <button
-            key={tab.id}
-            type="button"
-            className={`tabbar__item${nav === tab.id ? ' is-on' : ''}`}
-            aria-current={nav === tab.id ? 'page' : undefined}
-            onClick={() => setNav(tab.id)}
-          >
-            {tab.icon}
-            <span className="tabbar__label">{tab.label}</span>
-          </button>
-        ))}
-      </nav>
     </div>
   );
 }

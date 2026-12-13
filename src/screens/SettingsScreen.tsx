@@ -18,8 +18,8 @@ interface SettingsScreenProps {
   tajweedSource: string;
   onShare: () => void;
   shareNote: string;
-  turnStyle: 'curl' | 'none';
-  onTurnStyle: (style: 'curl' | 'none') => void;
+  turnStyle: 'slide' | 'none';
+  onTurnStyle: (style: 'slide' | 'none') => void;
   surahs: SurahEntry[];
   reciterName: string;
 }
@@ -105,11 +105,11 @@ export function SettingsScreen(props: SettingsScreenProps) {
           <div className="choice" role="group" aria-label="حركة تقليب الصفحة">
             <button
               type="button"
-              className={`choice__item${props.turnStyle === 'curl' ? ' is-on' : ''}`}
-              aria-pressed={props.turnStyle === 'curl'}
-              onClick={() => props.onTurnStyle('curl')}
+              className={`choice__item${props.turnStyle === 'slide' ? ' is-on' : ''}`}
+              aria-pressed={props.turnStyle === 'slide'}
+              onClick={() => props.onTurnStyle('slide')}
             >
-              تقليب ورقي
+              حركة عادية
             </button>
             <button
               type="button"

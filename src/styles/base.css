@@ -2096,56 +2096,88 @@ html.is-reading body {
   background: var(--surface-2);
 }
 
-/* the surah band: a printed cartouche, in our own beige and gold */
+/* the surah band: a double frame, a cartouche for the name, a cell at each end */
 .surah-band {
   position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 6px;
   margin: 2px 0 10px;
-  padding: 6px 12px;
-  border: 1px solid rgba(109, 79, 24, 0.26);
+  padding: 7px 26px;
+  border: 1px solid rgba(109, 79, 24, 0.42);
   border-radius: 4px;
-  background: linear-gradient(180deg, rgba(109, 79, 24, 0.07), rgba(109, 79, 24, 0.02));
-  box-shadow: inset 0 0 0 2px var(--page), inset 0 0 0 3px rgba(109, 79, 24, 0.14);
-  color: var(--muted);
+  background:
+    linear-gradient(180deg, rgba(109, 79, 24, 0.1), rgba(109, 79, 24, 0.03)),
+    var(--page);
+  box-shadow: inset 0 0 0 2px var(--page), inset 0 0 0 3px rgba(109, 79, 24, 0.28);
+  color: #6d4f18;
   font-size: 10.5px;
-  line-height: 1.6;
+  line-height: 1.5;
 }
 
-.surah-band__name {
+.surah-band__corner {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  color: rgba(109, 79, 24, 0.6);
+}
+
+.surah-band__corner:nth-of-type(1) { top: 4px; inset-inline-start: 5px; }
+.surah-band__corner:nth-of-type(2) { top: 4px; inset-inline-end: 5px; }
+.surah-band__corner:nth-of-type(3) { bottom: 4px; inset-inline-start: 5px; }
+.surah-band__corner:nth-of-type(4) { bottom: 4px; inset-inline-end: 5px; }
+
+.surah-band__cell {
+  flex: none;
+  min-width: 54px;
+  padding: 2px 10px;
+  border: 1px solid rgba(109, 79, 24, 0.34);
+  border-radius: 999px;
+  background: rgba(109, 79, 24, 0.05);
+  text-align: center;
+  font-size: 10px;
+  white-space: nowrap;
+}
+
+.surah-band__cell--count {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  direction: rtl;
+}
+
+.surah-band__num {
+  font-variant-numeric: tabular-nums;
+}
+
+.surah-band__plate {
+  position: relative;
   flex: 1;
-  min-width: 0;
-  overflow: hidden;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 10px;
-  font-family: var(--font-display);
-  font-size: 14px;
-  font-weight: 600;
-  color: #6d4f18;
-  letter-spacing: 0.01em;
+  min-width: 0;
+  padding: 3px 16px;
+}
+
+.surah-band__plate-shape {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  color: rgba(109, 79, 24, 0.5);
+}
+
+.surah-band__name {
+  position: relative;
+  font-family: var(--font-quran);
+  font-size: 16px;
+  line-height: 1.9;
+  color: #5c4214;
   white-space: nowrap;
-}
-
-.surah-band__mark {
-  font-size: 7px;
-  color: rgba(109, 79, 24, 0.55);
-}
-
-.surah-band__side {
-  flex: none;
-  white-space: nowrap;
-}
-
-.surah-band__side--count {
-  text-align: left;
-}
-
-[data-design='1'] .reading .page__head {
-  padding-bottom: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .rnote {
