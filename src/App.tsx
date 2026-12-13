@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AyahView } from './components/AyahView';
 import { TafsirCard } from './components/TafsirCard';
 import { PageStrip } from './components/PageStrip';
-import { PageLines } from './components/PageLines';
+import { PageLines, type SurahHeading } from './components/PageLines';
 import { Player } from './components/Player';
 import { SurahBand } from './components/SurahBand';
 import { IndexScreen } from './screens/IndexScreen';
@@ -925,19 +925,12 @@ export default function App() {
 
   const titleText = `سورة ${blocks[0]?.surah.name ?? ''}، الجزء ${arabicNumber(view?.juz ?? 1)}`;
 
-  // the print opens a surah with its band across the first lines of the page
-  const firstBlock = blocks[0];
-  const pageHead =
-    firstBlock !== undefined && firstBlock.ayahs[0]?.number === 1 ? (
-      <>
-        <SurahBand
-          name={firstBlock.surah.name}
-          revelation={firstBlock.surah.revelation}
-          ayahCount={firstBlock.surah.ayahCount}
-        />
-        {firstBlock.surah.number !== 9 && basmala !== '' && <p className="pline__basmala">{basmala}</p>}
-      </>
-    ) : undefined;
+  // every surah's band, for the empty lines the print leaves above its first ayah
+  const bandFor = (surahNumber: number): SurahHeading | null => {
+    const entry = surahList.find((item) => item.number === surahNumber);
+    if (entry === undefined) return null;
+    return { name: entry.name, revelation: entry.revelation, ayahCount: entry.ayahCount };
+  };
 
   function renderBody(v: PageView, prefix: string, live: boolean) {
     const b = v.blocks;
@@ -1027,12 +1020,12 @@ export default function App() {
         <main className="rtext" ref={textRef}>
           {ghostPrev !== null && (
             <div className="rtext__layer rtext__layer--prev" ref={prevLayerRef} aria-hidden="true">
-              <article className="page">{useLines ? <PageLines page={ghostPrev.view.page} onPick={() => undefined} /> : renderBody(ghostPrev.view, 'ghost-prev-', false)}</article>
+              <article className="page">{useLines ? <PageLines page={ghostPrev.view.page} onPick={() => undefined} band={bandFor} /> : renderBody(ghostPrev.view, 'ghost-prev-', false)}</article>
             </div>
           )}
           {ghostNext !== null && (
             <div className="rtext__layer rtext__layer--next" ref={nextLayerRef} aria-hidden="true">
-              <article className="page">{useLines ? <PageLines page={ghostNext.view.page} onPick={() => undefined} /> : renderBody(ghostNext.view, 'ghost-next-', false)}</article>
+              <article className="page">{useLines ? <PageLines page={ghostNext.view.page} onPick={() => undefined} band={bandFor} /> : renderBody(ghostNext.view, 'ghost-next-', false)}</article>
             </div>
           )}
           <article
@@ -1047,7 +1040,7 @@ export default function App() {
             {view === null && <p className="page__loading">جارٍ تحضير الصفحة…</p>}
             {view !== null &&
               (useLines ? (
-                <PageLines page={view.page} onPick={pickVerse} head={pageHead} />
+                <PageLines page={view.page} onPick={pickVerse} band={bandFor} />
               ) : (
                 renderBody(view, 'ayah-', true)
               ))}

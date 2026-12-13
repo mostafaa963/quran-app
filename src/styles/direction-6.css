@@ -694,3 +694,30 @@
   color: var(--ink);
   text-align: center;
 }
+
+[data-design='6'] .pline--blank {
+  display: block;
+}
+
+[data-design='6'] .pline__band {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 1px 10px;
+  border: 1px solid #d8cfb6;
+  border-radius: 6px;
+  background: #efe9d8;
+  color: var(--ink);
+  font-family: var(--font-ui);
+  font-size: 11.5px;
+}
+
+[data-design='6'] .pline__band-name {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+[data-design='6'] .pline__band-side {
+  color: #6d6553;
+}
