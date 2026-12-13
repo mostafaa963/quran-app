@@ -1,0 +1,535 @@
+/* ============================================================
+   Direction 6 — هوية المصحف (مطابقة المرجع)
+   Teal header, sand paper, cream tab bar with four tabs.
+   Colours sampled from the reference frames:
+     header #145155 · paper #EEEAE0 · bands #F9F4EF · rows #F7F5F1
+     settings rows #FFFFFF · switch on #144E53 · active tab #185553
+     page chip #245358 · inactive tab #8A8A8A
+   ============================================================ */
+
+[data-design='6'] {
+  --bg: #eeeae0;
+  --page: #eeeae0;
+  --surface: #f7f5f1;
+  --surface-2: #f9f4ef;
+  --ink: #22282a;
+  --muted: #8a8a8a;
+  --line: #ded8c9;
+  --accent: #145155;
+  --accent-ink: #ffffff;
+  --track: #d9d3c4;
+  --word-hover: #e6e1d4;
+  --word-picked: rgba(20, 81, 85, 0.14);
+  --accent-wash: rgba(20, 81, 85, 0.06);
+  --danger: #a8322d;
+
+  --brand: #145155;
+  --brand-ink: #ffffff;
+  --tab-on: #185553;
+  --tab-off: #8a8a8a;
+  --chip: #245358;
+  --band: #f9f4ef;
+  --rowbg: #f7f5f1;
+  --navbg: #fbfaf7;
+}
+
+[data-design='6'] body {
+  background: var(--bg);
+}
+
+[data-design='6'] .app,
+[data-design='6'] .reading {
+  max-width: 560px;
+  margin: 0 auto;
+}
+
+[data-design='6'] .app {
+  padding: 0 0 84px;
+}
+
+/* ---------- top header (shell screens) ---------- */
+
+[data-design='6'] .topbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 52px;
+  padding: 0 10px;
+  background: var(--brand);
+  border: 0;
+  color: var(--brand-ink);
+}
+
+[data-design='6'] .topbar .brand {
+  order: 2;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--brand-ink);
+}
+
+[data-design='6'] .topbar .brand__mark {
+  display: none;
+}
+
+[data-design='6'] .topbar .brand__name {
+  font-family: var(--font-ui);
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: 0;
+  color: var(--brand-ink);
+}
+
+[data-design='6'] .topbar__note {
+  color: rgba(255, 255, 255, 0.78);
+}
+
+/* the nav leaves the header and becomes the bottom tab bar */
+
+[data-design='6'] .nav {
+  position: fixed;
+  inset-inline: 0;
+  bottom: 0;
+  z-index: 30;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0;
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 6px 4px calc(6px + env(safe-area-inset-bottom, 0px));
+  background: var(--navbg);
+  border-top: 1px solid #e7e2d6;
+}
+
+[data-design='6'] .nav__item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 52px;
+  padding: 2px 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--tab-off);
+  font-size: 11.5px;
+  line-height: 1.2;
+}
+
+[data-design='6'] .nav__item svg {
+  width: 24px;
+  height: 24px;
+  display: block;
+}
+
+[data-design='6'] .nav__item.is-on {
+  color: var(--tab-on);
+  font-weight: 600;
+}
+
+/* the fifth and sixth entries are retired from the bar */
+
+[data-design='6'] .nav__item[data-retired='true'] {
+  display: none;
+}
+
+/* ---------- reader ---------- */
+
+[data-design='6'] .rbar {
+  display: grid;
+  grid-template-columns: 44px 1fr auto;
+  align-items: center;
+  gap: 6px;
+  min-height: 52px;
+  padding: 0 8px;
+  background: var(--brand);
+  color: var(--brand-ink);
+}
+
+[data-design='6'] .rbar__title {
+  font-family: var(--font-ui);
+  font-size: 16px;
+  font-weight: 600;
+  text-align: center;
+  color: var(--brand-ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+[data-design='6'] .rbar__btn {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  color: var(--brand-ink);
+}
+
+[data-design='6'] .rbar__btn.is-on {
+  color: #ffd98a;
+}
+
+[data-design='6'] .rtext {
+  background: var(--page);
+}
+
+[data-design='6'] .page {
+  border: 1px solid #d9d2c1;
+  border-radius: 2px;
+  background: var(--page);
+  box-shadow: none;
+}
+
+/* the page strip: a dotted line with the page number sitting on it */
+
+[data-design='6'] .strip {
+  position: fixed;
+  inset-inline: 0;
+  bottom: 0;
+  z-index: 25;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px));
+  background: var(--page);
+}
+
+[data-design='6'] .strip__play {
+  width: 34px;
+  height: 34px;
+  border-radius: 0;
+  background: none;
+  color: var(--accent);
+}
+
+[data-design='6'] .strip__play svg {
+  width: 24px;
+  height: 24px;
+}
+
+[data-design='6'] .strip__track {
+  height: 26px;
+}
+
+[data-design='6'] .strip__dots {
+  border-top: 0;
+  height: 4px;
+  opacity: 1;
+  background-image: radial-gradient(circle, var(--chip) 1.3px, transparent 1.4px);
+  background-size: 9px 4px;
+  background-repeat: repeat-x;
+  background-position: center;
+  transform: translateY(-50%);
+}
+
+[data-design='6'] .strip__chip {
+  min-width: 40px;
+  padding: 3px 8px;
+  border-radius: 4px;
+  background: var(--chip);
+  color: #fff;
+  font-size: 12.5px;
+  font-weight: 600;
+  box-shadow: 0 0 0 6px var(--page);
+}
+
+[data-design='6'] .strip__jump {
+  position: absolute;
+  inset-inline: 12px;
+  bottom: 52px;
+  display: flex;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: 0 8px 24px rgba(20, 40, 40, 0.12);
+}
+
+[data-design='6'] .strip__jump-field {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--ink);
+}
+
+[data-design='6'] .strip__jump-go {
+  padding: 8px 16px;
+  border-radius: 8px;
+  background: var(--accent);
+  color: #fff;
+}
+
+/* ---------- index, bookmarks, settings, search ---------- */
+
+[data-design='6'] .panel {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+[data-design='6'] .group {
+  display: block;
+  margin: 0;
+  padding: 9px 16px;
+  background: var(--band);
+  border: 0;
+  border-block: 1px solid #ece6da;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+  text-align: right;
+}
+
+[data-design='6'] .rows {
+  background: var(--rowbg);
+  border: 0;
+  border-radius: 0;
+}
+
+[data-design='6'] .row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 0 16px;
+  background: var(--rowbg);
+  border: 0;
+  border-bottom: 1px solid #e7e1d4;
+  border-radius: 0;
+}
+
+[data-design='6'] .row__name {
+  flex: 1;
+  color: var(--ink);
+  font-size: 15px;
+}
+
+[data-design='6'] .row__num {
+  min-width: 26px;
+  color: var(--accent);
+  font-size: 14px;
+}
+
+[data-design='6'] .row__meta,
+[data-design='6'] .row__page {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+[data-design='6'] .tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0;
+  background: var(--page);
+  border: 0;
+  border-bottom: 1px solid #dcd5c5;
+  border-radius: 0;
+  padding: 0;
+}
+
+[data-design='6'] .tabs__item,
+[data-design='6'] .tabs button {
+  padding: 12px 0;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--muted);
+  font-size: 15px;
+}
+
+[data-design='6'] .tabs__item.is-on,
+[data-design='6'] .tabs button.is-on {
+  color: var(--accent);
+  border-bottom-color: var(--accent);
+  font-weight: 600;
+}
+
+[data-design='6'] .resume {
+  margin: 12px 14px;
+  padding: 12px 14px;
+  border: 1px solid #e2dbc9;
+  border-radius: 8px;
+  background: #fdfcf9;
+}
+
+[data-design='6'] .set {
+  background: #fff;
+  border: 0;
+  border-radius: 0;
+}
+
+[data-design='6'] .set__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 52px;
+  padding: 0 16px;
+  background: #fff;
+  border: 0;
+  border-bottom: 1px solid #eeeae0;
+  border-radius: 0;
+  color: var(--ink);
+  font-size: 15px;
+  text-align: right;
+}
+
+[data-design='6'] .set__name {
+  color: var(--ink);
+}
+
+[data-design='6'] .set__note {
+  color: var(--muted);
+}
+
+[data-design='6'] .set__chev {
+  color: #b3ada0;
+  font-size: 20px;
+  line-height: 1;
+}
+
+[data-design='6'] .set select {
+  max-width: 52%;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--ink);
+  font-size: 14px;
+}
+
+[data-design='6'] .switch {
+  width: 44px;
+  height: 26px;
+  border-radius: 999px;
+  background: #cfcabd;
+  border: 0;
+  padding: 0;
+}
+
+[data-design='6'] .switch.is-on {
+  background: #144e53;
+}
+
+[data-design='6'] .switch__knob {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #fff;
+}
+
+[data-design='6'] .stepper {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  overflow: hidden;
+}
+
+[data-design='6'] .stepper button {
+  min-width: 34px;
+  height: 34px;
+  color: var(--accent);
+}
+
+[data-design='6'] .stepper__value {
+  min-width: 48px;
+  color: var(--ink);
+}
+
+[data-design='6'] .search {
+  margin: 12px 14px 0;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+}
+
+[data-design='6'] .search input {
+  color: var(--ink);
+}
+
+[data-design='6'] .about {
+  padding: 14px 16px;
+  background: #fff;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+[data-design='6'] .about__title {
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+[data-design='6'] .empty {
+  padding: 24px 16px;
+  color: var(--muted);
+  text-align: center;
+}
+
+/* reading screens own the whole viewport: no tab bar there */
+[data-design='6'] .reading {
+  min-height: 100dvh;
+}
+
+/* ---------- reader detail: nothing sits between the ayahs ---------- */
+
+[data-design='6'] .ayah__tools,
+[data-design='6'] .ayah__tafsir {
+  display: none;
+}
+
+/* the ayah number as a small teal rosette, the way the printed copy sets it */
+[data-design='6'] .ayah__marker {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.45em;
+  height: 1.45em;
+  margin-inline: 0.15em;
+  border: 1px solid var(--accent);
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 2px var(--page), inset 0 0 0 3px rgba(20, 81, 85, 0.35);
+  color: var(--accent);
+  font-family: var(--font-ui);
+  font-size: 0.52em;
+  line-height: 1;
+  vertical-align: middle;
+}
+
+[data-design='6'] .switch__knob {
+  background: #fff;
+}
+
+[data-design='6'] .switch.is-on .switch__knob {
+  inset-inline-end: 21px;
+}
+
+[data-design='6'] .ayah__line {
+  display: block;
+}
+
+[data-design='6'] .ayah {
+  margin: 0;
+  padding: 0;
+}
+
+[data-design='6'] .ayah__text {
+  display: inline;
+}
+
+[data-design='6'] .ayah__marker {
+  font-size: 0.62em;
+}

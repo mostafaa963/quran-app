@@ -9,6 +9,7 @@ import './styles/direction-2.css';
 import './styles/direction-3.css';
 import './styles/direction-4.css';
 import './styles/direction-5.css';
+import './styles/direction-6.css';
 
 const container = document.getElementById('root');
 if (container === null) throw new Error('Root element #root is missing from index.html');

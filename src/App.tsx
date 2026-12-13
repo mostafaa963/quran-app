@@ -46,17 +46,18 @@ const BASE_FIT = 19.6;
 const MIN_SCALE = 0.8;
 const MAX_SCALE = 2;
 
-function resolveDesign(): 1 | 2 | 3 | 4 | 5 {
+function resolveDesign(): 1 | 2 | 3 | 4 | 5 | 6 {
   try {
     const value = new URLSearchParams(window.location.search).get('design');
     if (value === '2') return 2;
     if (value === '3') return 3;
     if (value === '4') return 4;
     if (value === '5') return 5;
+    if (value === '6') return 6;
   } catch {
     // no URL access: default direction
   }
-  return 1;
+  return 6;
 }
 
 function initialPage(): number {
@@ -882,6 +883,25 @@ export default function App() {
   );
 
   const blocks = view?.blocks ?? [];
+  const SCREEN_TITLES: Record<string, string> = {
+    index: 'القرآن الكريم',
+    search: 'بحث',
+    bookmarks: 'المرجعيات',
+    prayer: 'الصلاة',
+    settings: 'الإعدادات',
+  };
+  const screenTitle = SCREEN_TITLES[nav] ?? 'المصحف';
+  const hijriDate = (() => {
+    try {
+      return new Intl.DateTimeFormat('ar-EG-u-ca-islamic-umalqura', {
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+      }).format(new Date());
+    } catch {
+      return '';
+    }
+  })();
 
   const titleText = `سورة ${blocks[0]?.surah.name ?? ''}، الجزء ${arabicNumber(view?.juz ?? 1)}`;
 
@@ -1033,42 +1053,29 @@ export default function App() {
   return (
     <div className="app app--screen">
       <header className="topbar">
-        <div className="brand">
-          <span className="brand__mark" aria-hidden="true">۩</span>
-          <span className="brand__name">المصحف</span>
-        </div>
+        <span className="topbar__date">{hijriDate}</span>
+        <h1 className="brand__name">{screenTitle}</h1>
+        {nav === 'index' ? (
+          <span className="topbar__spacer" aria-hidden="true" />
+        ) : (
+          <button type="button" className="rbar__btn topbar__back" onClick={() => setNav('index')} aria-label="رجوع">
+            <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M20 12H5M11 6l-6 6 6 6" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </button>
+        )}
 
         <nav className="nav" aria-label="التنقل">
-          <button
-            type="button"
-            className="nav__item"
-            onClick={() => setNav('mushaf')}
-          >
-            المصحف
-          </button>
           <button
             type="button"
             className={`nav__item${nav === 'index' ? ' is-on' : ''}`}
             aria-current={nav === 'index' ? 'page' : undefined}
             onClick={() => setNav('index')}
           >
-            الفهرس
-          </button>
-          <button
-            type="button"
-            className={`nav__item${nav === 'bookmarks' ? ' is-on' : ''}`}
-            aria-current={nav === 'bookmarks' ? 'page' : undefined}
-            onClick={() => setNav('bookmarks')}
-          >
-            المرجعيات
-          </button>
-          <button
-            type="button"
-            className={`nav__item${nav === 'prayer' ? ' is-on' : ''}`}
-            aria-current={nav === 'prayer' ? 'page' : undefined}
-            onClick={() => setNav('prayer')}
-          >
-            الصلاة
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 11.2 12 4.5l8 6.7V20h-5.6v-5.1H9.6V20H4z" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" />
+            </svg>
+            الرئيسية
           </button>
           <button
             type="button"
@@ -1076,7 +1083,22 @@ export default function App() {
             aria-current={nav === 'search' ? 'page' : undefined}
             onClick={() => setNav('search')}
           >
-            البحث
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="10.6" cy="10.6" r="5.9" fill="none" stroke="currentColor" strokeWidth="1.8" />
+              <path d="M15.1 15.1 20 20" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+            </svg>
+            بحث
+          </button>
+          <button
+            type="button"
+            className={`nav__item${nav === 'bookmarks' ? ' is-on' : ''}`}
+            aria-current={nav === 'bookmarks' ? 'page' : undefined}
+            onClick={() => setNav('bookmarks')}
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M6.6 4h10.8v16L12 16.2 6.6 20z" fill="currentColor" />
+            </svg>
+            المرجعيات
           </button>
           <button
             type="button"
@@ -1084,6 +1106,11 @@ export default function App() {
             aria-current={nav === 'settings' ? 'page' : undefined}
             onClick={() => setNav('settings')}
           >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" strokeWidth="1.8" />
+              <path d="M12 3.4v2.2M12 18.4v2.2M4.8 12H2.6M21.4 12h-2.2M6.9 6.9 5.3 5.3M18.7 18.7l-1.6-1.6M17.1 6.9l1.6-1.6M5.3 18.7l1.6-1.6" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+              <circle cx="12" cy="12" r="7.6" fill="none" stroke="currentColor" strokeWidth="1.8" />
+            </svg>
             الإعدادات
           </button>
         </nav>
@@ -1210,6 +1237,7 @@ export default function App() {
           onTurnStyle={setTurnStyle}
           surahs={surahList}
           reciterName={RECITER.name}
+          onNav={(next) => setNav(next)}
         />
       )}
 

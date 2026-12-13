@@ -24,6 +24,7 @@ interface SettingsScreenProps {
   onTurnStyle: (style: 'slide' | 'none') => void;
   surahs: SurahEntry[];
   reciterName: string;
+  onNav: (next: 'prayer') => void;
 }
 
 function Toggle({ on, onChange, label }: { on: boolean; onChange: (on: boolean) => void; label: string }) {
@@ -59,7 +60,7 @@ export function SettingsScreen(props: SettingsScreenProps) {
 
   return (
     <section className="panel settings" aria-label="الإعدادات">
-      <p className="group">القارئ والتفسير</p>
+      <p className="group">تغيير القارئ والتفسير</p>
       <div className="set">
         <label className="set__row">
           <span className="set__name">اختيار القارئ</span>
@@ -83,7 +84,19 @@ export function SettingsScreen(props: SettingsScreenProps) {
         </label>
       </div>
 
-      <p className="group">القراءة</p>
+      <p className="group">إدارة إعدادات الصلاة</p>
+      <div className="set">
+        <button type="button" className="set__row set__row--link" onClick={() => props.onNav('prayer')}>
+          <span className="set__name">أوقات الصلاة</span>
+          <span className="set__chev" aria-hidden="true">‹</span>
+        </button>
+        <button type="button" className="set__row set__row--link" onClick={() => props.onNav('prayer')}>
+          <span className="set__name">إتجاه القبلة</span>
+          <span className="set__chev" aria-hidden="true">‹</span>
+        </button>
+      </div>
+
+      <p className="group">إدارة الإعدادات العامة</p>
       <div className="set">
         <div className="set__row">
           <span className="set__name">ألوان التجويد</span>
