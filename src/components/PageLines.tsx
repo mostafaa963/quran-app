@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { fetchLayout, LINES_PER_PAGE, type LayoutLine } from '../lib/layout';
+import { pageFont } from '../lib/page-font';
 
 export interface SurahHeading {
   name: string;
@@ -22,6 +23,33 @@ interface PageLinesProps {
  */
 export function PageLines({ page, onPick, band, basmala }: PageLinesProps) {
   const [lines, setLines] = useState<LayoutLine[] | null>(null);
+  const [printFont, setPrintFont] = useState<string | null>(null);
+
+  // the page's own print font, when it is already on the device: the same words then
+  // sit in the same lines at the size the paper uses
+  useEffect(() => {
+    let wanted = false;
+    try {
+      wanted = new URLSearchParams(window.location.search).get('qcf') === '1';
+    } catch {
+      wanted = false;
+    }
+    if (!wanted) {
+      setPrintFont(null);
+      return;
+    }
+    let alive = true;
+    pageFont(page)
+      .then((family) => {
+        if (alive) setPrintFont(family);
+      })
+      .catch(() => {
+        if (alive) setPrintFont(null);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [page]);
 
   useEffect(() => {
     let alive = true;
@@ -73,7 +101,7 @@ export function PageLines({ page, onPick, band, basmala }: PageLinesProps) {
   }
 
   return (
-    <div className="plines" aria-label="نص الصفحة">
+    <div className={`plines${printFont === null ? '' : ' plines--print'}`} aria-label="نص الصفحة" style={printFont === null ? undefined : { fontFamily: printFont }}>
       {rows.map((slot) => {
         if (basmalaRows.has(slot.row)) {
           return (
@@ -88,7 +116,7 @@ export function PageLines({ page, onPick, band, basmala }: PageLinesProps) {
               {slot.line.words.map((word, index) =>
                 word.k === 'end' ? (
                   <span className="pline__marker" key={`${slot.row}-${index}`}>
-                    {word.t}
+                    {printFont === null ? word.t : word.c}
                   </span>
                 ) : (
                   <span
@@ -98,7 +126,7 @@ export function PageLines({ page, onPick, band, basmala }: PageLinesProps) {
                     role="button"
                     tabIndex={-1}
                   >
-                    {word.t}
+                    {printFont === null ? word.t : word.c}
                   </span>
                 ),
               )}
