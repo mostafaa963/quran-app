@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { arabicNumber } from '../lib/timings';
 
 interface PageStripProps {
@@ -9,30 +10,41 @@ interface PageStripProps {
 }
 
 /**
- * The reader's place in the mushaf: a dotted track with the current page as a
- * marker, and the play button at its start. Dragging the marker or tapping the
- * track goes to that page.
+ * The reader's place in the mushaf: a dotted track and the page number. It only
+ * shows where you are; the page changes by swiping the text or by typing a number
+ * here, so a stray tap on the strip can never throw you to another page.
  */
 export function PageStrip({ page, pageCount, playing, onPage, onToggle }: PageStripProps) {
+  const [open, setOpen] = useState(false);
+  const [value, setValue] = useState('');
   const ratio = (page - 1) / Math.max(1, pageCount - 1);
+
+  function jump(event: React.FormEvent): void {
+    event.preventDefault();
+    const target = Number(value);
+    if (Number.isFinite(target) && target >= 1 && target <= pageCount) {
+      onPage(Math.round(target));
+      setOpen(false);
+      setValue('');
+    }
+  }
+
   return (
     <div className="strip" aria-label="تقليب الصفحات">
       <div className="strip__track" dir="rtl">
         <span className="strip__dots" aria-hidden="true" />
-        <span className="strip__chip" style={{ insetInlineStart: `calc(${ratio * 100}% - ${ratio * 52}px)` }}>
+        <button
+          type="button"
+          className="strip__chip"
+          style={{ insetInlineStart: `calc(${ratio * 100}% - ${ratio * 52}px)` }}
+          onClick={() => setOpen((was) => !was)}
+          aria-expanded={open}
+          aria-label={`صفحة ${arabicNumber(page)} — اكتب رقم صفحة للانتقال`}
+        >
           {arabicNumber(page)}
-        </span>
-        <input
-          className="strip__range"
-          type="range"
-          min={1}
-          max={pageCount}
-          value={page}
-          onChange={(event) => onPage(Number(event.target.value))}
-          aria-label="رقم الصفحة"
-          aria-valuetext={`صفحة ${arabicNumber(page)} من ${arabicNumber(pageCount)}`}
-        />
+        </button>
       </div>
+
       <button
         type="button"
         className="strip__play"
@@ -47,6 +59,26 @@ export function PageStrip({ page, pageCount, playing, onPage, onToggle }: PageSt
           )}
         </svg>
       </button>
+
+      {open && (
+        <form className="strip__jump" onSubmit={jump}>
+          <input
+            className="strip__jump-field"
+            type="number"
+            inputMode="numeric"
+            min={1}
+            max={pageCount}
+            value={value}
+            onChange={(event) => setValue(event.target.value)}
+            placeholder={`١ - ${arabicNumber(pageCount)}`}
+            aria-label="رقم الصفحة"
+            autoFocus
+          />
+          <button type="submit" className="strip__jump-go">
+            اذهب
+          </button>
+        </form>
+      )}
     </div>
   );
 }

@@ -136,6 +136,9 @@ export default function App() {
   const viewCache = useRef(new Map<number, PageView>());
   const fitCache = useRef(new Map<string, number>());
   const incomingRef = useRef<HTMLDivElement | null>(null);
+  const pageElRef = useRef<HTMLElement | null>(null);
+  const offsetRef = useRef(0);
+  const lastMoveRef = useRef<{ t: number; x: number; v: number }>({ t: 0, x: 0, v: 0 });
   const fromTurn = useRef(false);
   const [turn, setTurn] = useState<Turn | null>(null);
   const [animateIn, setAnimateIn] = useState(false);
@@ -351,6 +354,20 @@ export default function App() {
     return reader.tafsir.ayahs.find((ayah) => ayah.ayah === reader.selectedAyah)?.text ?? null;
   }, [reader.tafsir, reader.selectedAyah]);
 
+  /** the page follows the finger without a React render per frame */
+  function applyFollow(dx: number, dir: 1 | -1): void {
+    const page = pageElRef.current;
+    if (page !== null) {
+      page.style.transition = 'none';
+      page.style.transform = `translateX(${dx}px)`;
+    }
+    const layer = incomingRef.current;
+    if (layer !== null) {
+      layer.style.transition = 'none';
+      layer.style.transform = `translateX(calc(${dx}px - ${dir * 100}%))`;
+    }
+  }
+
   function pageWidth(): number {
     return textRef.current?.clientWidth ?? window.innerWidth;
   }
@@ -410,6 +427,7 @@ export default function App() {
     if (event.pointerType === 'mouse' && event.button !== 0) return;
     if (turn !== null) return;
     dragRef.current = { x: event.clientX, y: event.clientY, dx: 0, active: false };
+    lastMoveRef.current = { t: performance.now(), x: event.clientX, v: 0 };
   }
 
   function onPointerMove(event: React.PointerEvent<HTMLElement>): void {
@@ -426,8 +444,14 @@ export default function App() {
     }
     start.dx = dx;
     const dir: 1 | -1 = dx > 0 ? 1 : -1;
+    const now = performance.now();
+    const gap = now - lastMoveRef.current.t;
+    if (gap > 0) {
+      lastMoveRef.current = { t: now, x: event.clientX, v: (event.clientX - lastMoveRef.current.x) / gap };
+    }
+    offsetRef.current = dx;
     if (turn !== null && turn.dir === dir && turn.target === page + dir) {
-      setTurn({ ...turn, offset: dx, phase: 'follow' });
+      applyFollow(dx, dir);
       return;
     }
     const next = preview(dir);
@@ -440,6 +464,11 @@ export default function App() {
     });
   }
 
+  useLayoutEffect(() => {
+    if (turn === null || turn.phase !== 'follow') return;
+    applyFollow(offsetRef.current, turn.dir);
+  }, [turn?.dir, turn?.target, turn?.view]);
+
   function endDrag(): void {
     const start = dragRef.current;
     dragRef.current = null;
@@ -451,7 +480,9 @@ export default function App() {
     if (turn === null) return;
     const dx = start.dx;
     const moved = turn.target !== page;
-    if (moved && Math.abs(dx) > 64) {
+    const speed = Math.abs(lastMoveRef.current.v);
+    const flicked = speed > 0.35 && Math.abs(dx) > 18;
+    if (moved && (Math.abs(dx) > 48 || flicked)) {
       const target = turn.target;
       if (turn.view === null || turnStyle === 'none') {
         commit(target);
@@ -726,10 +757,14 @@ export default function App() {
               className="rtext__layer"
               ref={incomingRef}
               aria-hidden="true"
-              style={{
-                transform: `translateX(calc(${turn.offset}px - ${turn.dir * 100}%))`,
-                transition: turn.phase === 'follow' ? 'none' : 'transform 170ms cubic-bezier(.22,.61,.36,1)',
-              }}
+              style={
+                turn.phase === 'follow'
+                  ? undefined
+                  : {
+                      transform: `translateX(${turn.phase === 'settle' ? 0 : -turn.dir * 100}%)`,
+                      transition: 'transform 170ms cubic-bezier(.22,.61,.36,1)',
+                    }
+              }
             >
               <article className="page">{renderBody(turn.view, 'ghost-', false)}</article>
             </div>
@@ -741,12 +776,13 @@ export default function App() {
             onPointerMove={onPointerMove}
             onPointerUp={endDrag}
             onPointerCancel={endDrag}
+            ref={pageElRef}
             style={
-              turn === null || turnStyle !== 'slide'
+              turn === null || turnStyle !== 'slide' || turn.phase === 'follow'
                 ? undefined
                 : {
-                    transform: `translateX(${turn.offset}px)`,
-                    transition: turn.phase === 'follow' ? 'none' : 'transform 170ms cubic-bezier(.22,.61,.36,1)',
+                    transform: `translateX(${turn.phase === 'settle' ? turn.dir * pageWidth() : 0}px)`,
+                    transition: 'transform 170ms cubic-bezier(.22,.61,.36,1)',
                   }
             }
           >
