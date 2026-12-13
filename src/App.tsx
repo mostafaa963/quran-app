@@ -156,6 +156,10 @@ export default function App() {
   const [ghostPrev, setGhostPrev] = useState<Ghost>(null);
   const [ghostNext, setGhostNext] = useState<Ghost>(null);
   const [anim, setAnim] = useState<Anim | null>(null);
+  const [screen, setScreen] = useState(0);
+  const [screens, setScreens] = useState(1);
+  const wantLastScreen = useRef(false);
+  const screensRef = useRef(1);
   const [animateIn, setAnimateIn] = useState(false);
   // instant is the default: a cheap phone cannot repaint a page of text per frame,
   // so the page does not follow the finger unless the reader asks for it
@@ -420,12 +424,65 @@ export default function App() {
     }
   }
 
+  function measureScreens(): void {
+    const node = pageElRef.current;
+    const box = textRef.current;
+    if (node === null || box === null) return;
+    const text = node.querySelector<HTMLElement>('.ayat');
+    if (text === null) return;
+    const line = parseFloat(getComputedStyle(text).lineHeight);
+    if (!Number.isFinite(line) || line < 8) return;
+    const total = Math.max(1, Math.round(text.scrollHeight / line));
+    const perScreen = Math.max(1, Math.floor((box.clientHeight - 8) / line));
+    const count = Math.max(1, Math.ceil(total / perScreen));
+    node.dataset['screens'] = `${count}/${total}/${perScreen}`;
+    const before = screensRef.current;
+    screensRef.current = count;
+    setScreens(count);
+    setScreen((current) => {
+      if (wantLastScreen.current) {
+        wantLastScreen.current = false;
+        return count - 1;
+      }
+      if (before !== count && before > 1) {
+        const ratio = current / (before - 1);
+        return Math.max(0, Math.min(count - 1, Math.round(ratio * (count - 1))));
+      }
+      return Math.min(current, count - 1);
+    });
+  }
+
+  useLayoutEffect(() => {
+    if (nav !== 'mushaf') return;
+    measureScreens();
+    const box = textRef.current;
+    if (box === null) return;
+    const observer = new ResizeObserver(() => measureScreens());
+    observer.observe(box);
+    return () => observer.disconnect();
+  }, [nav, view, scale]);
+
+  useLayoutEffect(() => {
+    const node = pageElRef.current;
+    const box = textRef.current;
+    if (node === null || box === null || anim !== null) return;
+    const text = node.querySelector<HTMLElement>('.ayat');
+    if (text === null) return;
+    const line = parseFloat(getComputedStyle(text).lineHeight);
+    const perScreen = Math.max(1, Math.floor((box.clientHeight - 8) / line));
+    const offset = screen * perScreen * line;
+    node.style.transition = 'none';
+    node.style.transform = offset === 0 ? '' : `translate3d(0,${-offset}px,0)`;
+  }, [screen, anim, view, scale]);
+
   function commit(target: number): void {
     fromTurn.current = true;
     setShowTafsir(false);
     setShowPlayer(false);
     setAnim(null);
     resetLayers();
+    setScreen(0);
+    setScreens(1);
     setPage(target);
     // the page that slid in is already in hand: show it in the same frame, so the old page never comes back
     const cached = viewCache.current.get(target);
@@ -533,7 +590,18 @@ export default function App() {
     if (slow) instantRef.current = true;
     const pass = target >= 1 && target <= pageCount && (Math.abs(dx) > 48 || flicked);
     if (pass) {
-      if (turnStyle === 'none' || !ready || instantRef.current) {
+      if (screens > 1) {
+        if (dir > 0 && screen < screens - 1) {
+          setScreen(screen + 1);
+          return;
+        }
+        if (dir < 0 && screen > 0) {
+          setScreen(screen - 1);
+          return;
+        }
+        if (dir < 0) wantLastScreen.current = true;
+      }
+      if (turnStyle === 'none' || !ready || instantRef.current || screens > 1) {
         const started = performance.now();
         showSnapshot(dir);
         window.requestAnimationFrame(() => {
