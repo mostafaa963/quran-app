@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AyahView } from './components/AyahView';
 import { TafsirCard } from './components/TafsirCard';
 import { PageStrip } from './components/PageStrip';
+import { PageLines } from './components/PageLines';
 import { Player } from './components/Player';
 import { SurahBand } from './components/SurahBand';
 import { IndexScreen } from './screens/IndexScreen';
@@ -883,6 +884,25 @@ export default function App() {
   );
 
   const blocks = view?.blocks ?? [];
+  const useLines = (() => {
+    try {
+      return new URLSearchParams(window.location.search).get('lines') !== '0';
+    } catch {
+      return true;
+    }
+  })();
+
+  /** a tap on a word opens that ayah's tafsir, the same as a tap on the ayah in the flow */
+  function pickVerse(verseKey: string): void {
+    const [, surahText, ayahText] = verseKey.split(':');
+    const surahNumber = Number(surahText);
+    const ayahNumber = Number(ayahText);
+    if (!Number.isFinite(surahNumber) || !Number.isFinite(ayahNumber)) return;
+    setAudioSurah(surahNumber);
+    reader.selectAyah(ayahNumber);
+    setShowTafsir(true);
+  }
+
   const SCREEN_TITLES: Record<string, string> = {
     index: 'القرآن الكريم',
     search: 'بحث',
@@ -904,6 +924,20 @@ export default function App() {
   })();
 
   const titleText = `سورة ${blocks[0]?.surah.name ?? ''}، الجزء ${arabicNumber(view?.juz ?? 1)}`;
+
+  // the print opens a surah with its band across the first lines of the page
+  const firstBlock = blocks[0];
+  const pageHead =
+    firstBlock !== undefined && firstBlock.ayahs[0]?.number === 1 ? (
+      <>
+        <SurahBand
+          name={firstBlock.surah.name}
+          revelation={firstBlock.surah.revelation}
+          ayahCount={firstBlock.surah.ayahCount}
+        />
+        {firstBlock.surah.number !== 9 && basmala !== '' && <p className="pline__basmala">{basmala}</p>}
+      </>
+    ) : undefined;
 
   function renderBody(v: PageView, prefix: string, live: boolean) {
     const b = v.blocks;
@@ -993,12 +1027,12 @@ export default function App() {
         <main className="rtext" ref={textRef}>
           {ghostPrev !== null && (
             <div className="rtext__layer rtext__layer--prev" ref={prevLayerRef} aria-hidden="true">
-              <article className="page">{renderBody(ghostPrev.view, 'ghost-prev-', false)}</article>
+              <article className="page">{useLines ? <PageLines page={ghostPrev.view.page} onPick={() => undefined} /> : renderBody(ghostPrev.view, 'ghost-prev-', false)}</article>
             </div>
           )}
           {ghostNext !== null && (
             <div className="rtext__layer rtext__layer--next" ref={nextLayerRef} aria-hidden="true">
-              <article className="page">{renderBody(ghostNext.view, 'ghost-next-', false)}</article>
+              <article className="page">{useLines ? <PageLines page={ghostNext.view.page} onPick={() => undefined} /> : renderBody(ghostNext.view, 'ghost-next-', false)}</article>
             </div>
           )}
           <article
@@ -1011,7 +1045,12 @@ export default function App() {
             ref={pageElRef}
           >
             {view === null && <p className="page__loading">جارٍ تحضير الصفحة…</p>}
-            {view !== null && renderBody(view, 'ayah-', true)}
+            {view !== null &&
+              (useLines ? (
+                <PageLines page={view.page} onPick={pickVerse} head={pageHead} />
+              ) : (
+                renderBody(view, 'ayah-', true)
+              ))}
           </article>
         </main>
 

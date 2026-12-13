@@ -614,3 +614,83 @@
   background: #fff;
   color: var(--ink);
 }
+
+/* ---------- the printed page: fifteen fixed lines ---------- */
+
+[data-design='6'] .rtext {
+  container-type: size;
+}
+
+[data-design='6'] .page {
+  height: 100%;
+  padding: 0;
+}
+
+[data-design='6'] .plines {
+  display: grid;
+  grid-template-rows: repeat(15, minmax(0, 1fr));
+  height: 100%;
+  padding: 6px 10px;
+  font-family: var(--font-quran);
+  font-size: min(4.55cqh, 5.55cqw);
+  line-height: 1.15;
+  color: var(--ink);
+}
+
+[data-design='6'] .pline {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.1em;
+  margin: 0;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+[data-design='6'] .pline__word {
+  display: inline-block;
+  cursor: pointer;
+}
+
+[data-design='6'] .pline__marker {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5em;
+  height: 1.5em;
+  border: 1px solid var(--accent);
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 2px var(--page), inset 0 0 0 3px rgba(20, 81, 85, 0.32);
+  color: var(--accent);
+  font-family: var(--font-ui);
+  font-size: 0.5em;
+  line-height: 1;
+}
+
+[data-design='6'] .plines__grid {
+  display: none;
+}
+
+[data-design='6'] .pline--head {
+  align-items: center;
+  justify-content: center;
+  padding-block: 2px;
+}
+
+[data-design='6'] .pline--head .band {
+  width: 100%;
+}
+
+[data-design='6'] .pline--head {
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 0;
+}
+
+[data-design='6'] .pline__basmala {
+  margin: auto;
+  font-family: var(--font-quran);
+  font-size: 1.5em;
+  color: var(--ink);
+  text-align: center;
+}
