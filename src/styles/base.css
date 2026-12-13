@@ -2409,3 +2409,13 @@ html.is-reading body {
   font-variant-numeric: tabular-nums;
   line-height: 1.7;
 }
+
+/* bigger text than the page holds: the page grows and the reader scrolls */
+.rtext.is-overflow {
+  overflow-y: auto;
+}
+
+.rtext.is-overflow .page {
+  height: auto;
+  overflow: visible;
+}

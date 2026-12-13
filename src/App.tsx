@@ -39,6 +39,12 @@ const DESIGN = resolveDesign();
 const PAGE_KEY = 'quran.page';
 const TAJWEED_KEY = 'quran.tajweed';
 
+// The reader's box the mushaf was measured in, and the one type size that lets the
+// densest page of all 604 keep the fifteen-line grid. Nothing per page.
+const REF_WIDTH = 364;
+const REF_HEIGHT = 738;
+const BASE_FIT = 19.6;
+
 function resolveDesign(): 1 | 2 | 3 | 4 | 5 {
   try {
     const value = new URLSearchParams(window.location.search).get('design');
@@ -110,9 +116,9 @@ export default function App() {
   const [nav, setNav] = useState<'mushaf' | 'index' | 'bookmarks' | 'prayer' | 'search' | 'settings'>('mushaf');
   const [tajweedOn, setTajweedOn] = useState<boolean>(() => {
     try {
-      return window.localStorage.getItem(TAJWEED_KEY) !== 'off';
+      return window.localStorage.getItem(TAJWEED_KEY) === 'on';
     } catch {
-      return true;
+      return false;
     }
   });
   const [tajweedSource, setTajweedSource] = useState('');
@@ -131,7 +137,6 @@ export default function App() {
   const ayahRef = useRef<number>(0);
   const dragRef = useRef<{ x: number; y: number; dx: number; active: boolean } | null>(null);
   const viewCache = useRef(new Map<number, PageView>());
-  const fitCache = useRef(new Map<string, number>());
   const prevLayerRef = useRef<HTMLDivElement | null>(null);
   const nextLayerRef = useRef<HTMLDivElement | null>(null);
   const pageElRef = useRef<HTMLElement | null>(null);
@@ -145,7 +150,6 @@ export default function App() {
   const [ghostNext, setGhostNext] = useState<Ghost>(null);
   const [anim, setAnim] = useState<Anim | null>(null);
   const [animateIn, setAnimateIn] = useState(false);
-  const [fontEpoch, setFontEpoch] = useState(0);
   // instant is the default: a cheap phone cannot repaint a page of text per frame,
   // so the page does not follow the finger unless the reader asks for it
   const [turnStyle, setTurnStyle] = useState<TurnStyle>(() => {
@@ -176,8 +180,7 @@ export default function App() {
     if (fonts === undefined) return;
     const reland = (): void => {
       if (!alive) return;
-      fitCache.current.clear();
-      setFontEpoch((epoch) => epoch + 1);
+      setView((current) => (current === null ? current : { ...current }));
     };
     fonts.load("20px 'KFGQPC Hafs V3'", 'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ').then(reland).catch(reland);
     fonts.addEventListener('loadingdone', reland);
@@ -557,45 +560,37 @@ export default function App() {
     setShowTafsir(false);
   }
 
-  // the page text takes the largest size that still fits the screen, so a page reads without scrolling.
-  // The size a page needs is measured once and remembered, so a turn never resizes the text after it shows.
-  function fitKey(target: number, box: HTMLElement): string {
-    return `${target}|${scale}|${tajweedOn ? 1 : 0}|${box.clientWidth}x${box.clientHeight}`;
-  }
-
-  function fitInto(host: HTMLElement, key: string): void {
-    const known = fitCache.current.get(key);
-    if (known !== undefined) {
-      host.style.setProperty('--fit', String(known));
-      return;
-    }
-    // the page now owns the reader box, so the text is measured against the page
-    // itself: scrollHeight still reports content that overflow is hiding
-    const box = host.querySelector<HTMLElement>('.page') ?? host;
-    let low = 15;
-    let high = Math.round(30 * scale);
-    while (low < high) {
-      const mid = Math.ceil((low + high) / 2);
-      host.style.setProperty('--fit', String(mid));
-      if (box.scrollHeight <= box.clientHeight + 1) low = mid;
-      else high = mid - 1;
-    }
-    host.style.setProperty('--fit', String(low));
-    fitCache.current.set(key, low);
-  }
-
+  /*
+   * One type size for the whole mushaf, the way a printed copy is set: no page ever
+   * shrinks its own text to make it fit. The size is pinned at the width the mushaf
+   * was measured at and scales with the reader, so all 604 pages keep the same
+   * fifteen-line grid and the size slider moves every page by the same ratio.
+   */
   useLayoutEffect(() => {
-    if (nav !== 'mushaf' || view === null) return;
+    if (nav !== 'mushaf') return;
     const box = textRef.current;
     if (box === null) return;
-    const fit = (): void => {
-      fitInto(box, fitKey(view.page, box));
+    const apply = (): void => {
+      // measured on the page itself: the reader's padding is not text width
+      const pageEl = box.querySelector<HTMLElement>('.page') ?? box;
+      if (pageEl.clientWidth < 80 || pageEl.clientHeight < 80) return;
+      const widthScale = pageEl.clientWidth / REF_WIDTH;
+      const heightScale = Math.min(1, pageEl.clientHeight / REF_HEIGHT);
+      box.style.setProperty('--fit', (BASE_FIT * scale * widthScale * heightScale).toFixed(2));
+      // a reader who asks for bigger text gets a scrollable page, never clipped words
+      window.requestAnimationFrame(() => {
+        const ay = pageEl.querySelector<HTMLElement>('.ayat');
+        if (ay === null) return;
+        box.classList.toggle('is-overflow', ay.scrollHeight > pageEl.clientHeight + 1);
+      });
     };
-    fit();
-    const observer = new ResizeObserver(fit);
+    apply();
+    const observer = new ResizeObserver(apply);
     observer.observe(box);
+    const pageEl = box.querySelector<HTMLElement>('.page');
+    if (pageEl !== null) observer.observe(pageEl);
     return () => observer.disconnect();
-  }, [nav, view, tajweedOn, scale, showTafsir, showPlayer, fontEpoch]);
+  }, [nav, scale, view]);
 
   // both neighbours are rendered and fitted while the reader is idle, so a drag never
   // waits for a fetch, a render or a measurement
@@ -650,25 +645,10 @@ export default function App() {
     };
   }, [nav, view, page, pageCount, turnStyle]);
 
-  // the neighbours are measured once, off screen, while the page is idle
+  // a covered layer may not be rasterised yet: nudge it into view for two frames
+  // while the reader is idle, so the first finger drag already has bitmaps
   useEffect(() => {
-    if (nav !== 'mushaf') return;
-    const fit = (): void => {
-      const pairs: Array<[HTMLDivElement | null, Ghost]> = [
-        [prevLayerRef.current, ghostPrev],
-        [nextLayerRef.current, ghostNext],
-      ];
-      // measured against the reader's own box, so a neighbour is always set at the
-      // same size as the page it will replace
-      const box = textRef.current;
-      for (const [node, ghost] of pairs) {
-        if (node === null || ghost === null || box === null) continue;
-        fitInto(node, fitKey(ghost.page, box));
-      }
-    };
-    const idle = window.requestIdleCallback?.(fit, { timeout: 300 }) ?? window.setTimeout(fit, 40);
-    // a layer that is fully covered may not be rasterised yet: nudge it into view for
-    // two frames while the reader is idle, so the first finger drag has bitmaps ready
+    if (nav !== 'mushaf' || turnStyle !== 'slide') return;
     const warm = window.setTimeout(() => {
       if (dragRef.current !== null) return;
       const nodes = [prevLayerRef.current, nextLayerRef.current].filter((n): n is HTMLDivElement => n !== null);
@@ -683,12 +663,8 @@ export default function App() {
         });
       });
     }, 260);
-    return () => {
-      window.cancelIdleCallback?.(idle);
-      window.clearTimeout(idle);
-      window.clearTimeout(warm);
-    };
-  }, [nav, ghostPrev, ghostNext, tajweedOn, scale, fontEpoch]);
+    return () => window.clearTimeout(warm);
+  }, [nav, ghostPrev, ghostNext, turnStyle]);
 
   // the release: the two layers glide to their resting places, still without repainting
   useLayoutEffect(() => {
