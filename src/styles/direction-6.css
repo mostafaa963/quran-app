@@ -632,7 +632,7 @@
   height: 100%;
   padding: 6px 10px;
   font-family: var(--font-quran);
-  font-size: min(4.55cqh, 5.55cqw);
+  font-size: min(4.85cqh, 4.68cqw);
   line-height: 1.15;
   color: var(--ink);
 }
