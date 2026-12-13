@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AyahView } from './components/AyahView';
 import { TafsirCard } from './components/TafsirCard';
 import { PageStrip } from './components/PageStrip';
@@ -37,6 +37,73 @@ type TurnStyle = 'curl' | 'none';
 
 /** how far a page folds at the end of a turn */
 const CURL_MAX = 78;
+
+
+type TabId = 'mushaf' | 'index' | 'bookmarks' | 'prayer' | 'search' | 'settings';
+
+const TABS: { id: TabId; label: string; icon: ReactNode }[] = [
+  {
+    id: 'mushaf',
+    label: 'المصحف',
+    icon: (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5z" />
+        <path d="M20 5.5A1.5 1.5 0 0 0 18.5 4H13v16h5.5A1.5 1.5 0 0 0 20 18.5z" />
+      </svg>
+    ),
+  },
+  {
+    id: 'index',
+    label: 'الفهرس',
+    icon: (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true">
+        <path d="M4 6h16M4 12h16M4 18h10" />
+      </svg>
+    ),
+  },
+  {
+    id: 'bookmarks',
+    label: 'المرجعيات',
+    icon: (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" aria-hidden="true">
+        <path d="M6.5 4h11v16l-5.5-4-5.5 4z" />
+      </svg>
+    ),
+  },
+  {
+    id: 'prayer',
+    label: 'الصلاة',
+    icon: (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M4 20v-6a8 8 0 0 1 16 0v6" />
+        <path d="M9 20v-4a3 3 0 0 1 6 0v4" />
+        <path d="M3 20h18" />
+      </svg>
+    ),
+  },
+  {
+    id: 'search',
+    label: 'البحث',
+    icon: (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true">
+        <circle cx="10.5" cy="10.5" r="5.8" />
+        <path d="M15 15l4.6 4.6" />
+      </svg>
+    ),
+  },
+  {
+    id: 'settings',
+    label: 'الإعدادات',
+    icon: (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true">
+        <path d="M5 7h9M18 7h1M5 12h3M12 12h7M5 17h8M17 17h2" />
+        <circle cx="16" cy="7" r="2" />
+        <circle cx="10" cy="12" r="2" />
+        <circle cx="15" cy="17" r="2" />
+      </svg>
+    ),
+  },
+];
 
 const DESIGN = resolveDesign();
 const PAGE_KEY = 'quran.page';
@@ -814,55 +881,6 @@ export default function App() {
           <span className="brand__name">المصحف</span>
         </div>
 
-        <nav className="nav" aria-label="التنقل">
-          <button
-            type="button"
-            className="nav__item"
-            onClick={() => setNav('mushaf')}
-          >
-            المصحف
-          </button>
-          <button
-            type="button"
-            className={`nav__item${nav === 'index' ? ' is-on' : ''}`}
-            aria-current={nav === 'index' ? 'page' : undefined}
-            onClick={() => setNav('index')}
-          >
-            الفهرس
-          </button>
-          <button
-            type="button"
-            className={`nav__item${nav === 'bookmarks' ? ' is-on' : ''}`}
-            aria-current={nav === 'bookmarks' ? 'page' : undefined}
-            onClick={() => setNav('bookmarks')}
-          >
-            المرجعيات
-          </button>
-          <button
-            type="button"
-            className={`nav__item${nav === 'prayer' ? ' is-on' : ''}`}
-            aria-current={nav === 'prayer' ? 'page' : undefined}
-            onClick={() => setNav('prayer')}
-          >
-            الصلاة
-          </button>
-          <button
-            type="button"
-            className={`nav__item${nav === 'search' ? ' is-on' : ''}`}
-            aria-current={nav === 'search' ? 'page' : undefined}
-            onClick={() => setNav('search')}
-          >
-            البحث
-          </button>
-          <button
-            type="button"
-            className={`nav__item${nav === 'settings' ? ' is-on' : ''}`}
-            aria-current={nav === 'settings' ? 'page' : undefined}
-            onClick={() => setNav('settings')}
-          >
-            الإعدادات
-          </button>
-        </nav>
 
 
       </header>
@@ -982,9 +1000,25 @@ export default function App() {
           shareNote={shareNote}
           turnStyle={turnStyle}
           onTurnStyle={setTurnStyle}
+          surahs={surahList}
+          reciterName={RECITER.name}
         />
       )}
 
+      <nav className="tabbar" aria-label="التنقل">
+        {TABS.map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            className={`tabbar__item${nav === tab.id ? ' is-on' : ''}`}
+            aria-current={nav === tab.id ? 'page' : undefined}
+            onClick={() => setNav(tab.id)}
+          >
+            {tab.icon}
+            <span className="tabbar__label">{tab.label}</span>
+          </button>
+        ))}
+      </nav>
     </div>
   );
 }

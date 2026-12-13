@@ -2225,3 +2225,148 @@ html.is-reading body {
 .reading .ayat__surah {
   margin: 8px 0 4px;
 }
+
+/* ---------- offline recitation ---------- */
+.audio {
+  padding: 10px 0 4px;
+}
+
+.audio__head {
+  margin: 0 0 8px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.audio__search {
+  width: 100%;
+  height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--page);
+  color: var(--ink);
+  font-size: 13px;
+}
+
+.audio__note {
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: #6d4f18;
+}
+
+.audio__list {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  max-height: 46vh;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--page);
+}
+
+.audio__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 12px;
+  border-bottom: 1px solid rgba(109, 79, 24, 0.1);
+}
+
+.audio__row:last-child {
+  border-bottom: 0;
+}
+
+.audio__name {
+  display: flex;
+  flex-direction: column;
+  font-size: 13px;
+}
+
+.audio__count {
+  font-size: 10.5px;
+  color: var(--muted);
+}
+
+.audio__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.audio__btn {
+  height: 28px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 12px;
+}
+
+.audio__btn:disabled {
+  opacity: 0.45;
+}
+
+.audio__btn--ghost {
+  background: none;
+  border-color: var(--line);
+  color: var(--muted);
+}
+
+.audio__state {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.audio__state--on {
+  color: #4b6b3a;
+}
+
+/* ---------- bottom tab bar ---------- */
+.app--screen {
+  padding-bottom: 68px;
+}
+
+.tabbar {
+  position: fixed;
+  inset-inline: 0;
+  bottom: 0;
+  z-index: 20;
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 2px;
+  padding: 6px 4px calc(6px + env(safe-area-inset-bottom, 0px));
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+  box-shadow: 0 -10px 24px -22px rgba(56, 42, 18, 0.6);
+}
+
+.tabbar__item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 4px 0 2px;
+  min-width: 0;
+  background: none;
+  border: 0;
+  color: var(--muted);
+  font-size: 9.5px;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.tabbar__item svg {
+  width: 20px;
+  height: 20px;
+}
+
+.tabbar__item.is-on {
+  color: #6d4f18;
+}
+
+.tabbar__item.is-on .tabbar__label {
+  font-weight: 600;
+}

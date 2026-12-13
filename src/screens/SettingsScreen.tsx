@@ -1,5 +1,8 @@
+import { useState } from 'react';
 import { RECITERS, TAFSIR_EDITIONS, styleLabel } from '../data/quran';
 import { LEGEND } from '../lib/tajweed';
+import { AudioPanel } from '../components/AudioPanel';
+import type { SurahEntry } from '../data/types';
 
 interface SettingsScreenProps {
   reciter: string;
@@ -17,6 +20,8 @@ interface SettingsScreenProps {
   shareNote: string;
   turnStyle: 'curl' | 'none';
   onTurnStyle: (style: 'curl' | 'none') => void;
+  surahs: SurahEntry[];
+  reciterName: string;
 }
 
 function Toggle({ on, onChange, label }: { on: boolean; onChange: (on: boolean) => void; label: string }) {
@@ -40,6 +45,7 @@ function Stepper({ label, value, onMinus, onPlus }: { label: string; value: stri
 export function SettingsScreen(props: SettingsScreenProps) {
   const rate = props.rate;
   const scale = props.scale;
+  const [audioOpen, setAudioOpen] = useState(false);
   return (
     <section className="panel settings" aria-label="الإعدادات">
       <p className="group">القارئ والتفسير</p>
@@ -124,6 +130,22 @@ export function SettingsScreen(props: SettingsScreenProps) {
             onPlus={() => props.onRate(Math.min(2, Math.round((rate + 0.25) * 100) / 100))}
           />
         </div>
+      </div>
+
+      <p className="group">الصوت أوفلاين</p>
+      <div className="set">
+        <button
+          type="button"
+          className="set__row set__row--link"
+          onClick={() => setAudioOpen((open) => !open)}
+          aria-expanded={audioOpen}
+        >
+          <span className="set__name">تنزيل تلاوة السور على الجهاز</span>
+          <span className="set__chev" aria-hidden="true">{audioOpen ? '⌄' : '‹'}</span>
+        </button>
+        {audioOpen && (
+          <AudioPanel surahs={props.surahs} reciter={props.reciter} reciterName={props.reciterName} />
+        )}
       </div>
 
       <p className="group">الدعم</p>

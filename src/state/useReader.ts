@@ -9,6 +9,7 @@ import {
 } from '../data/quran';
 import type { AyahTiming, Recitation, SurahText, Tafsir, WordTiming } from '../data/types';
 import { ayahAt, ayahStart, clampAyah, wordAt } from '../lib/timings';
+import { getSurah } from '../lib/audio-store';
 
 const SELECTED_KEY = 'quran.ayah';
 const EDITION_KEY = 'quran.tafsir';
@@ -131,28 +132,47 @@ export function useReader(surahNumber: number, reciterCode = ''): Reader {
   // ---- the recitation is the one part that needs the network ---------------
   useEffect(() => {
     let cancelled = false;
+    let objectUrl: string | null = null;
     setAudioOffline(false);
     setRecitation(null);
     setAyahTimings([]);
     setWordTimings([]);
-    Promise.all([
-      fetchRecitation(surahNumber),
-      fetchAyahTimings(surahNumber),
-      fetchWordTimings(surahNumber).catch((): WordTiming[] => []),
-    ])
-      .then(([audio, ayahs, words]) => {
+
+    const apply = (audioUrl: string, durationMs: number, ayahs: AyahTiming[], words: WordTiming[]): void => {
+      setRecitation({ audioUrl, durationMs });
+      setAyahTimings(ayahs);
+      setWordTimings(words);
+      setDurationMs(durationMs);
+    };
+
+    // a downloaded surah plays from the device, timings and all
+    getSurah(surahNumber, reciterCode)
+      .catch(() => null)
+      .then((stored) => {
         if (cancelled) return;
-        setRecitation(audio);
-        setAyahTimings(ayahs);
-        setWordTimings(words);
-        setDurationMs(audio.durationMs);
-      })
-      .catch(() => {
-        if (cancelled) return;
-        setAudioOffline(true);
+        if (stored !== null) {
+          objectUrl = URL.createObjectURL(stored.blob);
+          apply(objectUrl, stored.durationMs, stored.ayahTimings, stored.wordTimings);
+          return undefined;
+        }
+        return Promise.all([
+          fetchRecitation(surahNumber),
+          fetchAyahTimings(surahNumber),
+          fetchWordTimings(surahNumber).catch((): WordTiming[] => []),
+        ])
+          .then(([audio, ayahs, words]) => {
+            if (cancelled) return;
+            apply(audio.audioUrl, audio.durationMs, ayahs, words);
+          })
+          .catch(() => {
+            if (cancelled) return;
+            setAudioOffline(true);
+          });
       });
+
     return () => {
       cancelled = true;
+      if (objectUrl !== null) URL.revokeObjectURL(objectUrl);
     };
   }, [surahNumber, reciterCode]);
 
